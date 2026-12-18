@@ -32,6 +32,26 @@ test('Decoder, a word', () => {
 });
 
 
+// The words, with "too" likely before "a" and at the end, and "two" unlikely there
+const HOMOPHONES = {
+    ...WORDS,
+    'backoffs': {...WORDS.backoffs, '3': -5},
+    'bigrams': {...WORDS.bigrams, '6': [[0, -0.2], [3, -1]], '4': [[0, -0.1]]}
+};
+
+
+test('Decoder, homophones - the next word chooses', () => {
+    const decoder = new Decoder(HOMOPHONES);
+    assert.deepEqual(decoder.decode(frames('T', 'UW', '-', 'AH', '-')), ['too', 'a']);
+});
+
+
+test('Decoder, homophones - the end chooses', () => {
+    const decoder = new Decoder(HOMOPHONES);
+    assert.deepEqual(decoder.decode(frames('AH', '-', 'T', 'UW', '-')), ['a', 'too']);
+});
+
+
 test('Decoder, words', () => {
     const decoder = new Decoder(WORDS);
     assert.deepEqual(decoder.decode(frames('AH', '-', 'K', 'AE', 'T', '-', 'AE', 'T')), ['a', 'cat', 'at']);

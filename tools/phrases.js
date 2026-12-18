@@ -16,7 +16,16 @@ import {label} from './librispeech.js';
 import process from 'node:process';
 
 const {expandPhrase} = await import(new URL('../../voice-commands/build/compileCommands.mjs', import.meta.url));
-const SAMPLE_NUMBERS = [1, 2, 3, 5, 7, 10, 12, 15, 20, 25, 40, 50, 75, 100, 150, 200, 250, 500, 1000, 1500, 2000, 5000, 10000];
+// A number slot's numbers - a sample, each first and last number word (one to nineteen, the tens, hundreds, and
+// thousands); and all (each number to a hundred, then each ten to a thousand, then each hundred)
+const SAMPLE_NUMBERS = [
+    ...Array.from({'length': 20}, (_, ix) => ix + 1), 25, 30, 40, 50, 60, 70, 80, 90, 100, 150, 200, 300, 400, 500, 600, 700,
+    800, 900, 1000, 1200, 1500, 2000, 2500, 5000, 10000
+];
+const ALL_NUMBERS = [
+    ...Array.from({'length': 100}, (_, ix) => ix + 1), ...Array.from({'length': 90}, (_, ix) => 110 + 10 * ix),
+    ...Array.from({'length': 90}, (_, ix) => 1100 + 100 * ix), 10000
+];
 
 
 // Main
@@ -37,12 +46,13 @@ for (const question of tree.questions ?? []) {
 const lists = tree.lists ?? {};
 const listValues = Object.fromEntries(Object.entries(lists).map(([name, values]) => [name, Object.values(values).flatMap((pattern) => expandPhrase(pattern, words))]));
 
-// Each phrase, its slots filled and its gaps split
+// Each phrase, its slots filled and its gaps split - a number slot with the sample numbers, and in a pattern's first
+// phrase every number (how number words follow each other)
 const phrases = new Set();
-const fill = (phrase) => {
+const fill = (phrase, first) => {
     const slot = /\{(\w+)(?::(\d+)-(\d+)|=([^}\s]+))?\}/.exec(phrase);
     if (slot === null) {
-        for (const part of phrase.split(' ... ').flatMap((piece) => piece.split('...'))) {
+        for (const part of phrase.split('...')) {
             if (part.trim() !== '') {
                 phrases.add(part.trim());
             }
@@ -56,17 +66,17 @@ const fill = (phrase) => {
         values = listValues[slot[1]];
     } else {
         const [low, high] = [Number(slot[2] ?? 0), Number(slot[3] ?? 1000)];
-        values = SAMPLE_NUMBERS.filter((number) => number >= low && number <= high).map(String);
+        values = (first ? ALL_NUMBERS : SAMPLE_NUMBERS).filter((number) => number >= low && number <= high).map(String);
     }
-    for (const value of values) {
-        fill(phrase.replace(slot[0], value).replace(/ +/g, ' ').trim());
+    for (const [ix, value] of values.entries()) {
+        fill(phrase.replace(slot[0], value).replace(/ +/g, ' ').trim(), first && ix === 0);
     }
 };
 for (const pattern of patterns) {
-    for (const phrase of expandPhrase(pattern, words)) {
-        fill(phrase);
+    for (const [ix, phrase] of expandPhrase(pattern, words).entries()) {
+        fill(phrase, ix === 0);
     }
 }
-const lines = [...phrases].map((phrase) => JSON.stringify(label(phrase)));
-writeFileSync(outPath, `${[...new Set(lines)].join('\n')}\n`);
-console.log(`${outPath}: ${new Set(lines).size} phrases from ${patterns.length} patterns`);
+const lines = new Set([...phrases].map((phrase) => JSON.stringify(label(phrase))));
+writeFileSync(outPath, `${[...lines].join('\n')}\n`);
+console.log(`${outPath}: ${lines.size} phrases from ${patterns.length} patterns`);
