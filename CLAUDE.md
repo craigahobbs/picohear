@@ -22,13 +22,14 @@ The project is in its pilot: the training first (`train/`), the package (`lib/`)
 
 ## The pipeline
 
-`make corpus speech testset` (the data), `make train` (`build/train/run` - log.jsonl and best.pt).
+`make corpus speech people testset` (the data), `make train` (`build/train/run` - log.jsonl and best.pt).
 
 ## Conventions
 
 - Code style: 4-space indent, single-quoted strings and object keys, a short comment above each function and block,
   descriptive names, lines at most 140 characters
-- Training only on generated speech (Phonon, PicoVox); measuring only on voices the training never hears - the test
-  sets choose nothing (the best epoch is chosen by val-voice)
+- Training on people's speech (LibriSpeech train-clean-100) and generated speech (Phonon, PicoVox, macOS voices);
+  measuring only on people and voices the training never hears - the test sets choose nothing (the best epoch and the
+  decoder's settings are chosen by people-dev, LibriSpeech's dev-clean)
 - Stop a process by its PID (never `pkill -f` with a pattern)
 - Never touch the user's other files or editor sessions

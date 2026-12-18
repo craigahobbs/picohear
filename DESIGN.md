@@ -19,7 +19,10 @@ PicoVox:   phones  ->  network  ->  vocal tract and voice  ->  synthesizer  ->  
 PicoHear:  sound  ->  front end (speaker, pitch, and room removed)  ->  network  ->  phones  ->  words  ->  sentences
 ~~~
 
-The network hears phones only. Everything known lives in code and plain data:
+The network hears phones only. Everything known lives in code and plain data. One thing can't be: the variety of
+people's voices. PicoVox can be small because it chooses its output - one good voice; a recognizer can't choose its
+input, and the network learns only the variety it hears. Synthetic voices are islands (training on one synthesizer
+teaches that synthesizer - PLAN.md's runs A to M), so the network hears people:
 
 | Variation | What it does | Where it's handled |
 | --- | --- | --- |
@@ -53,7 +56,13 @@ The network hears phones only. Everything known lives in code and plain data:
 
 ## The training
 
-Every training sample is generated - as PicoOCR renders its lines, PicoHear speaks its sentences:
+Two kinds of speech:
+
+- **People** - LibriSpeech's train-clean-100 (251 people reading, 100 hours - CC BY 4.0, https://www.openslr.org/12),
+  labeled as the generated speech is (tools/people.js): the variety of people's voices, which only people have
+- **Generated speech** - what people's recordings lack: short utterances (commands), and any word or phrase a site needs
+
+The generated speech:
 
 - **Texts** - the pinned Project Gutenberg books (train/data/books.json, PicoVox's pins), each sentence's words and
   phones as PicoVox's front end says them (tools/corpus.js)
@@ -69,12 +78,13 @@ Every training sample is generated - as PicoOCR renders its lines, PicoHear spea
 
 ### The measurements
 
-Voices the training never hears, all of them:
+People and voices the training never hears, all of them:
 
-- **val-voice** - two of Phonon's voices held out (Bryony and Teddy) - chooses the best epoch
-- **test-general** - held-out sentences spoken by eight macOS voices - another TTS family (tools/testset.js)
+- **people-dev** - LibriSpeech's dev-clean (40 other people) - chooses the best epoch and the decoder's settings
+- **test-human** - LibriSpeech's test-clean (40 others again) - the measure (tools/testset.js)
+- **test-general** - held-out sentences spoken by eight macOS voices (tools/testset.js)
 - **test-commands** - voice-commands' bank dev phrases, the same eight voices
-- **Real speech** - human recordings (to come)
+- **val-voice** - two of Phonon's voices held out (Bryony and Teddy)
 
 The phone error rate (greedy decoding) first; then, with the words and language model, the word error rate; then the
 commands found in the text.

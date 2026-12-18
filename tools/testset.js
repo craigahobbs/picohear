@@ -13,69 +13,17 @@
 //
 // The manifest, <out directory>/clips.jsonl - each line {"path", "set", "voice", "text", "phones"}
 
-import {existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync} from 'node:fs';
+import {convert, label, utterances} from './librispeech.js';
+import {existsSync, mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {execFile} from 'node:child_process';
-import {loadG2p} from 'picovox/lib/g2p.js';
 import process from 'node:process';
-import {setPronouncer, textToPhrases} from 'picovox/lib/lexicon.js';
-import {speechText} from 'picovox/lib/sentences.js';
 
 const VOICES = [
     'Samantha (English (US))', 'Daniel (English (UK))', 'Karen', 'Moira (English (Ireland))', 'Aman (English (India))',
     'Tessa', 'Reed (English (US))', 'Grandma (English (UK))'
 ];
 const voiceName = (voice) => voice.replace(/[^A-Za-z]+/g, '-').replace(/-$/, '');
-const LIBRISPEECH = {
-    'url': 'https://www.openslr.org/resources/12/test-clean.tar.gz',
-    'sha256': '39fde525e59672dc6d1551919b1478f724438a95aa55f874b576be21967e6c23'
-};
-const root = new URL('..', import.meta.url).pathname;
-const {g2pModel} = await import('picovox/lib/models/g2pModel.js');
-setPronouncer(await loadG2p(g2pModel));
-
-
-// A text's words and phones, as tools/corpus.js labels them
-function label(text) {
-    const words = textToPhrases(speechText(text)).flatMap((phrase) => phrase.words);
-    return {
-        'text': words.map((word) => word.text.toLowerCase()).join(' '),
-        'phones': words.map((word) => word.phones.map((phone) => phone.ph).join(' ')).join(' | ')
-    };
-}
-
-
-// Run a command (timeout ms)
-function run(command, args, timeout) {
-    return new Promise((resolve, reject) => {
-        execFile(command, args, {timeout, 'maxBuffer': 1 << 26}, (error) => (error ? reject(error) : resolve()));
-    });
-}
-
-
-// LibriSpeech's test-clean, downloaded (downloads/librispeech/), checked by its SHA-256, and unpacked - its directory
-async function librispeech() {
-    const directory = `${root}downloads/librispeech`;
-    const archive = `${directory}/test-clean.tar.gz`;
-    mkdirSync(directory, {'recursive': true});
-    if (!existsSync(archive)) {
-        console.log(`downloading ${LIBRISPEECH.url}`);
-        const response = await fetch(LIBRISPEECH.url);
-        if (!response.ok) {
-            throw new Error(`${LIBRISPEECH.url}: ${response.status}`);
-        }
-        writeFileSync(`${archive}.tmp`, Buffer.from(await response.arrayBuffer()));
-        renameSync(`${archive}.tmp`, archive);
-    }
-    const digest = createHash('sha256').update(readFileSync(archive)).digest('hex');
-    if (digest !== LIBRISPEECH.sha256) {
-        throw new Error(`${archive}: SHA-256 ${digest}, not ${LIBRISPEECH.sha256}`);
-    }
-    if (!existsSync(`${directory}/LibriSpeech/test-clean`)) {
-        await run('tar', ['-xzf', archive, '-C', directory], 600000);
-    }
-    return `${directory}/LibriSpeech/test-clean`;
-}
 
 
 // Speak a text with a macOS voice to a 16 kHz WAV file (60 s timeout, 3 tries - say can hang)
@@ -126,18 +74,9 @@ for (const voice of VOICES) {
     }
 }
 
-// Human: each LibriSpeech test-clean utterance (speaker/chapter/speaker-chapter.trans.txt: "<id> <TEXT>")
-const human = await librispeech();
-for (const speaker of readdirSync(human).sort()) {
-    for (const chapter of readdirSync(`${human}/${speaker}`).sort()) {
-        for (const line of readFileSync(`${human}/${speaker}/${chapter}/${speaker}-${chapter}.trans.txt`, 'utf8').trim().split('\n')) {
-            const [id, ...words] = line.split(' ');
-            clips.push({
-                'path': `human/${speaker}/${id}.wav`, 'set': 'human', 'voice': `librispeech-${speaker}`,
-                'flac': `${human}/${speaker}/${chapter}/${id}.flac`, ...label(words.join(' ').toLowerCase())
-            });
-        }
-    }
+// Human: LibriSpeech's test-clean utterances
+for (const {speaker, id, flac, text} of await utterances('test-clean')) {
+    clips.push({'path': `human/${speaker}/${id}.wav`, 'set': 'human', 'voice': `librispeech-${speaker}`, flac, ...label(text)});
 }
 
 // Speak, copy, or convert the missing clips, eight at a time
@@ -149,8 +88,7 @@ await Promise.all(Array.from({'length': 8}, async () => {
         const path = `${outDir}/${clip.path}`;
         mkdirSync(path.slice(0, path.lastIndexOf('/')), {'recursive': true});
         if (clip.flac !== undefined) {
-            await run('afconvert', ['-f', 'WAVE', '-d', 'LEI16@16000', clip.flac, `${path}.tmp.wav`], 60000);
-            renameSync(`${path}.tmp.wav`, path);
+            await convert(clip.flac, path);
         } else if (clip.source === undefined) {
             await say(clip.voice, clip.speak, path);
         } else {

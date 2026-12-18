@@ -93,6 +93,8 @@ def main():
     parser.add_argument('--rate', type=float, default=0.002)
     parser.add_argument('--dropout', type=float, default=0)
     parser.add_argument('--cepstra', type=int, default=0, help='keep this many cepstral coefficients (0: no smoothing)')
+    parser.add_argument('--people', help="people's speech (tools/people.js's manifest) - its train split trained on, its dev split choosing the best epoch")
+    parser.add_argument('--synthetic', type=int, default=1, help='train on the synthetic speech (0: people only)')
     args = parser.parse_args()
     os.makedirs(args.run, exist_ok=True)
     device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
@@ -101,14 +103,17 @@ def main():
 
     # The clips
     started = time.time()
-    train = load_clips(args.speech, 'split', {'train'})
+    train = (load_clips(args.speech, 'split', {'train'}) if args.synthetic else []) + \
+        (load_clips(args.people, 'split', {'train'}) if args.people else [])
     sets = {
         'val': load_clips(args.speech, 'split', {'val'}),
         'val-voice': load_clips(args.speech, 'split', {'val-voice'}),
         'test-general': load_clips(args.test, 'set', {'general'}),
         'test-commands': load_clips(args.test, 'set', {'commands'}),
-        'test-human': load_clips(args.test, 'set', {'human'})
+        'test-human': load_clips(args.test, 'set', {'human'}),
+        'people-dev': load_clips(args.people, 'split', {'dev'}) if args.people else []
     }
+    select = 'people-dev' if args.people else 'val-voice'
     hours = sum(len(clip['audio']) for clip in train) / 16000 / 3600
     print(f'{len(train)} training clips ({hours:.1f} h), loaded in {time.time() - started:.0f} s', flush=True)
 
@@ -152,8 +157,8 @@ def main():
             file.write(json.dumps(entry) + '\n')
         print(f'epoch {epoch}: loss {entry["loss"]:.3f}, PER ' + ', '.join(f'{name} {rate:.1%}' for name, rate in rates.items()) +
               f' ({entry["seconds"]:.0f} s)', flush=True)
-        if best is None or rates['val-voice'] < best:
-            best = rates['val-voice']
+        if best is None or rates[select] < best:
+            best = rates[select]
             torch.save({'model': model.state_dict(), 'channels': args.channels, 'cepstra': args.cepstra, 'epoch': epoch}, os.path.join(args.run, 'best.pt'))
 
 

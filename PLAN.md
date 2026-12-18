@@ -51,9 +51,16 @@ sentences, tools/words.js; its weight 0.8 and word bonus 2, tuned on val-voice; 
 The beam matters (val-voice: 16 - 37.7%, 64 - 32.3%, 128 - 31.6%): the language model scores a word only at its end.
 
 
-## Now: the pilot
+## Now: people's speech
+
+Run R: run A's network trained on people (LibriSpeech's train-clean-100) - against run A's 35.4% on people. Then people
+and the generated speech together, the wider network, and a test of the real use - people saying commands into a
+laptop's microphone (test-clean is read audiobooks, like the training's people).
+
+## The pilot (done)
 
 The first question: can a small network trained only on synthetic voices hear the phones of voices it has never heard?
+No - see runs A to M.
 
 1. Speech - about 20 hours: Phonon's 37 voices (2 held out) and PicoVox's 12 voices in its styles
 2. Ears - a 0.5M-parameter phone network (A: log-mel and time convolutions)
@@ -74,10 +81,12 @@ The first question: can a small network trained only on synthetic voices hear th
   them
 - 2026-12-18 - Numbers come out as digits - "transfer 100 dollars" (the user's decision): the decoder's spoken words,
   then their written form (lib/numbers.js - PicoVox's numberWords inverted)
-
-
 - 2026-12-18 - People to measure by: LibriSpeech's test-clean (CC BY 4.0, pinned by SHA-256, measurement only - never
   trained on); its text is in the training corpus once ("what was that")
+- 2026-12-18 - The network trains on people's speech, not only generated speech (the user's decision, after runs A to
+  M: synthetic voices are islands - the training's synthesizers taught it those synthesizers, not people): LibriSpeech's
+  train-clean-100 (251 people, 100 h, CC BY 4.0); dev-clean chooses the best epoch and tunes the decoder; generated
+  speech stays for what people's recordings lack (short commands, a site's words)
 
 
 ## Dead ends

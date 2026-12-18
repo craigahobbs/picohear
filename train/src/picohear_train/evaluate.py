@@ -3,7 +3,7 @@
 
 # A trained model's phone error rate on each measurement set
 #
-#     python -m picohear_train.evaluate <model.pt> <speech manifest> <test manifest>
+#     python -m picohear_train.evaluate <model.pt> <speech manifest> <test manifest> [<people manifest>]
 
 import argparse
 
@@ -21,6 +21,7 @@ def main():
     parser.add_argument('model')
     parser.add_argument('speech')
     parser.add_argument('test')
+    parser.add_argument('people', nargs='?')
     args = parser.parse_args()
     device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
     state = torch.load(args.model, map_location=device)
@@ -33,11 +34,12 @@ def main():
         'val-voice': (args.speech, 'split', 'val-voice'),
         'test-general': (args.test, 'set', 'general'),
         'test-commands': (args.test, 'set', 'commands'),
-        'test-human': (args.test, 'set', 'human')
+        'test-human': (args.test, 'set', 'human'),
+        'people-dev': (args.people, 'split', 'dev')
     }
     print(f'{args.model} (epoch {state["epoch"]})')
     for name, (manifest, field, value) in sets.items():
-        clips = load_clips(manifest, field, {value})
+        clips = load_clips(manifest, field, {value}) if manifest else []
         if clips:
             print(f'  {name:14s} PER {phone_error_rate(model, clips, filterbank().to(device), smooth, device):6.1%} ({len(clips)} clips)', flush=True)
 
