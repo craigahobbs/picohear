@@ -44,7 +44,9 @@ teaches that synthesizer - PLAN.md's runs A to M), so the network hears people:
 2. **The network** (weights) - log-mel frames to the 39 ARPAbet phones (and CTC's blank) every 20 ms.
 3. **The words** (data) - a word list and each word's phones, from PicoVox's G2P - the one definition of how a word
    sounds, shared with the training labels.
-4. **The language model** (data) - word counts.
+4. **The language model** (data) - an interpolated Kneser-Ney word bigram. The words and the language model are one
+   file (`lib/words.js`): varint word indexes and one-byte log-probabilities (tenths of a nat - no measurable cost),
+   0.9 MB (0.5 MB with brotli) for 22K words and 216K pairs.
 5. **The decoder** (code) - a beam search for the words whose phones best fit the network's, weighted by the language
    model, and optionally favoring a list of expected phrases (a site's commands). Its text is spoken-form words -
    lowercase, numbers as words, as they're heard.

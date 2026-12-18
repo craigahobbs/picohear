@@ -5,25 +5,28 @@
 // sentences: lowercase words, each word's phones as PicoVox's front end says them). The held-out sentences (tools/speech.js's
 // "val") are left out.
 //
-//     node tools/words.js <sentences.jsonl> <words.json> [<phrases.jsonl>...]
+//     node tools/words.js <sentences.jsonl> <words.bin> [<phrases.jsonl>...] [--min-count=1]
 //
 // A site's expected phrases (tools/phrases.js) add their words to the word list (after the corpus's, with their phones),
 // not to the language model - the decoder favors the phrases themselves (lib/decoder.js's expect).
 //
 // The language model is an interpolated Kneser-Ney bigram (discount 0.75): a seen pair's probability is its discounted
 // count plus a share of the word's "continuation" probability (how many words it follows); an unseen pair's is that
-// share alone. words.json is {"words", "phones" (each word's), "unigrams", "backoffs", "bigrams" (each word's following
-// [word index, log-probability] pairs)} - word index words.length is the sentence's start (as a context) and end (as a
-// word); log-probabilities are natural.
+// share alone. Pairs seen fewer than --min-count times are left out (pruned), and their context's backoff renormalized:
+// the probability left over by the kept pairs, over the continuation probability of the words not kept. The word file
+// is lib/words.js's.
 
 import {readFileSync, writeFileSync} from 'node:fs';
+import {encodeWords} from '../lib/words.js';
 import process from 'node:process';
 
 const DISCOUNT = 0.75;
 
 
 // Main
-const [sentencesPath, outPath, ...phrasesPaths] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const [sentencesPath, outPath, ...phrasesPaths] = args.filter((arg) => !arg.startsWith('--'));
+const minCount = Number(args.find((arg) => arg.startsWith('--min-count='))?.slice(12) ?? 1);
 const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
     .filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 !== 0);
 
@@ -82,23 +85,30 @@ for (const following of pairs.values()) {
 }
 const unigram = (word) => (continuations.get(word) ?? 0.5) / pairTotal;
 
-// Each context's backoff weight and its seen pairs' interpolated probabilities
+// Each context's kept pairs' interpolated probabilities, and its backoff weight
 const backoffs = {};
 const bigrams = {};
 for (const [context, following] of pairs.entries()) {
     const total = [...following.values()].reduce((sum, count) => sum + count, 0);
     const backoff = DISCOUNT * following.size / total;
-    backoffs[context] = Math.log(backoff);
-    bigrams[context] = [...following.entries()].map(([word, count]) => [word, Math.log((count - DISCOUNT) / total + backoff * unigram(word))]);
+    const kept = [...following.entries()].filter(([, count]) => count >= minCount)
+        .map(([word, count]) => [word, (count - DISCOUNT) / total + backoff * unigram(word)]);
+    if (kept.length > 0) {
+        const keptProbability = kept.reduce((sum, [, probability]) => sum + probability, 0);
+        const keptUnigram = kept.reduce((sum, [word]) => sum + unigram(word), 0);
+        backoffs[context] = Math.log((1 - keptProbability) / (1 - keptUnigram));
+        bigrams[context] = kept.map(([word, probability]) => [word, Math.log(probability)]);
+    }
 }
-const round = (value) => Number(value.toFixed(4));
-writeFileSync(outPath, JSON.stringify({
+const bytes = encodeWords({
     words,
     phones,
-    'unigrams': Array.from({'length': boundary + 1}, (_, word) => round(Math.log(unigram(word)))),
-    'backoffs': Object.fromEntries(Object.entries(backoffs).map(([context, value]) => [context, round(value)])),
-    'bigrams': Object.fromEntries(Object.entries(bigrams).map(([context, list]) => [context, list.map(([word, value]) => [word, round(value)])]))
-}));
+    'unigrams': Array.from({'length': boundary + 1}, (_, word) => Math.log(unigram(word))),
+    backoffs,
+    bigrams
+});
+writeFileSync(outPath, bytes);
 const pairCount = Object.values(bigrams).reduce((sum, list) => sum + list.length, 0);
 const added = words.filter((word) => counts.get(word) === 0).length;
-console.log(`${outPath}: ${words.length} words (${added} from the phrases), ${pairCount} pairs, from ${sentences.length} sentences`);
+console.log(`${outPath}: ${(bytes.length / 1e6).toFixed(2)} MB - ${words.length} words (${added} from the phrases), ${pairCount} pairs ` +
+    `(seen at least ${minCount} times), from ${sentences.length} sentences`);

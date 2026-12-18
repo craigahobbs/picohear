@@ -6,10 +6,11 @@
 // voice-commands' text matcher (../voice-commands - its bank site's commands.json and dev cases, test/bank-dev.json) in
 // the case's context, its slot values checked
 //
-//     node tools/commands.js <words.json> <outputs prefix> [--phrases=<phrases.jsonl>] [--phrase-weight=0.5] [--beam=64]
+//     node tools/commands.js <words.bin> <outputs prefix> [--phrases=<phrases.jsonl>] [--phrase-weight=0.5] [--beam=64]
 //         [--lm-weight=0.8] [--word-bonus=2] [--failures=<count>]
 
 import {Decoder} from '../lib/decoder.js';
+import {parseWords} from '../lib/words.js';
 import {createHash} from 'node:crypto';
 import process from 'node:process';
 import {readFileSync} from 'node:fs';
@@ -24,7 +25,7 @@ const {Tokenizer, compileCommands} = await import(new URL('build/compileCommands
 const args = process.argv.slice(2);
 const option = (name, fallback) => args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
 const [wordsPath, outputs] = args.filter((arg) => !arg.startsWith('--'));
-const decoder = new Decoder(JSON.parse(readFileSync(wordsPath, 'utf8')));
+const decoder = new Decoder(parseWords(readFileSync(wordsPath)));
 if (option('phrases') !== undefined) {
     decoder.expect(readFileSync(option('phrases'), 'utf8').trim().split('\n').map((line) => JSON.parse(line).text), Number(option('phrase-weight', 0.5)));
 }

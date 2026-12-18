@@ -84,6 +84,11 @@ last.pt (the model, optimizer, schedule, best, random generators), and --resume 
 Then: tune the decoder on people-dev, the word error rate on test-human, the commands (tools/commands.js); the page
 context's phrases, every number, and a compact words file.
 
+The word file (lib/words.js, tools/words.js): binary - varint word indexes, one-byte log-probabilities (tenths of a
+nat). 4.4 MB of JSON (1.0 MB brotli) is now 0.90 MB (0.49 MB brotli, 0.55 MB gzip), word error unchanged (W: val-voice
+25.7%, people 53.9%). Pruning pairs seen once (--min-count=2): 0.53 MB (0.26 MB brotli), but val-voice 26.7%, people
+54.6%; seen fewer than three times: 0.47 MB, 27.1%, 54.9%. Not pruned, for now.
+
 ## The pilot (done)
 
 The first question: can a small network trained only on synthetic voices hear the phones of voices it has never heard?
