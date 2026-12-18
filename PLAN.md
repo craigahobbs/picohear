@@ -22,6 +22,7 @@ epoch); macOS is eight macOS voices (another TTS family); people is LibriSpeech'
 | B | A, the frames' first 20 cepstra (no pitch harmonics) | A's | 23.1% | 42.0% | 40.9% | 35.6% |
 | D | A, dropout 0.1 | A's | 24.2% | 41.6% | 41.3% | 34.9% |
 | W | 1.8M: A, 512 channels | A's | 18.1% | 41.1% | 39.8% | 31.4% |
+| M | A's | 27 h: A's, and 19 more macOS voices (3 more engines) | 23.5% | 23.5% | 25.8% | 33.3% |
 
 Run A (2026-12-18, 30 epochs, 17 min): deletions are most of the errors on unheard voices (the network says blank when
 unsure) - 21 to 33% of the phones of the macOS voices, against 6 to 11% on the held-out Phonon voices. Not speaking rate
@@ -33,6 +34,11 @@ Runs B and D: neither the front end's pitch harmonics nor regularization is what
 (both within half a point). Not kept - the speech is the next question.
 
 Run W: capacity helps everywhere (people 35.4% to 31.4%), but the gap from the heard voices (val 11.9%) to people stays.
+
+Run M: another synthesizer's voices teach the network that synthesizer - the macOS test voices (some of the same
+engines) from 44.4% to 23.5% - and people hardly at all (35.4% to 33.3%). People are their own family. Their errors are
+spread over every phone (stressed vowels and plain consonants too, not only the reductions the dictionary labels miss)
+and every speaker (the best of the 40 at 24%, the worst 41%) - the network doesn't hear people.
 
 Word error rate (lib/decoder.js, tools/wer.js - the words and a bigram language model from the corpus's training
 sentences, tools/words.js; its weight 0.8 and word bonus 2, tuned on val-voice; beam 64):
