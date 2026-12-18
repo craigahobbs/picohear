@@ -7,13 +7,18 @@ import {strict as assert} from 'node:assert';
 import test from 'node:test';
 
 
-// A safetensors file's bytes - tensors {name: [shape, values]}
-function safetensors(tensors, metadata, dtype = 'F32') {
+// A safetensors file's bytes - tensors {name: [shape, values, dtype (default F32)]}
+const DTYPES = {'F32': Float32Array, 'F16': Float16Array, 'U8': Uint8Array, 'I64': BigInt64Array};
+
+function safetensors(tensors, metadata) {
     const header = {'__metadata__': metadata};
+    const arrays = [];
     let offset = 0;
-    for (const [name, [shape, values]] of Object.entries(tensors)) {
-        header[name] = {dtype, shape, 'data_offsets': [offset, offset + 4 * values.length]};
-        offset += 4 * values.length;
+    for (const [name, [shape, values, dtype = 'F32']] of Object.entries(tensors)) {
+        const array = DTYPES[dtype].from(values);
+        header[name] = {dtype, shape, 'data_offsets': [offset, offset + array.byteLength]};
+        arrays.push(array);
+        offset += array.byteLength;
     }
     let json = JSON.stringify(header);
     json += ' '.repeat((8 - (json.length % 8)) % 8);
@@ -21,28 +26,58 @@ function safetensors(tensors, metadata, dtype = 'F32') {
     new DataView(bytes.buffer).setBigUint64(0, BigInt(json.length), true);
     bytes.set(new TextEncoder().encode(json), 8);
     let position = 8 + json.length;
-    for (const [, values] of Object.values(tensors)) {
-        bytes.set(new Uint8Array(Float32Array.from(values).buffer), position);
-        position += 4 * values.length;
+    for (const array of arrays) {
+        bytes.set(new Uint8Array(array.buffer), position);
+        position += array.byteLength;
     }
     return bytes;
 }
 
 
+// Integers of bits each, packed into bytes (least significant bit first)
+function pack(integers, bits) {
+    const packed = new Array(Math.ceil(integers.length * bits / 8)).fill(0);
+    for (const [ix, integer] of integers.entries()) {
+        for (let bit = 0; bit < bits; bit += 1) {
+            const position = ix * bits + bit;
+            packed[position >> 3] |= ((integer >> bit) & 1) << (position & 7);
+        }
+    }
+    return packed;
+}
+
+
 // A small network: 2 channels, kernel 3, a block of dilation 2, 3 classes - channel 0 hears band 0, channel 1 band 1
+const INPUT = new Array(2 * BANDS * 3).fill(0);
+INPUT[(0 * BANDS + 0) * 3 + 1] = 1;
+INPUT[(1 * BANDS + 1) * 3 + 1] = 1;
+const WEIGHTS = {
+    'input.weight': [[2, BANDS, 3], INPUT],
+    'blocks.0.depthwise.weight': [[2, 3], [0, 1, 0, 0, 1, 0]],
+    'blocks.0.pointwise.weight': [[2, 2], [1, 0, 0, 1]],
+    'output.weight': [[3, 2], [0, 0, 1, 0, 0, 1]]
+};
+const BIASES = {
+    'input.bias': [[2], [0, 0]],
+    'blocks.0.pointwise.bias': [[2], [0, 0]],
+    'output.bias': [[3], [0, 0, 0]]
+};
+
 function smallNetwork() {
-    const input = new Array(2 * BANDS * 3).fill(0);
-    input[(0 * BANDS + 0) * 3 + 1] = 1;
-    input[(1 * BANDS + 1) * 3 + 1] = 1;
-    return safetensors({
-        'input.weight': [[2, BANDS, 3], input],
-        'input.bias': [[2], [0, 0]],
-        'blocks.0.depthwise.weight': [[2, 3], [0, 1, 0, 0, 1, 0]],
-        'blocks.0.pointwise.weight': [[2, 2], [1, 0, 0, 1]],
-        'blocks.0.pointwise.bias': [[2], [0, 0]],
-        'output.weight': [[3, 2], [0, 0, 1, 0, 0, 1]],
-        'output.bias': [[3], [0, 0, 0]]
-    }, {'channels': '2', 'dilations': '[2]'});
+    return safetensors({...WEIGHTS, ...BIASES}, {'channels': '2', 'dilations': '[2]'});
+}
+
+
+// The small network, its weights quantized to 3 bits - each 1 the integer 2 (stored 5) times the scale 0.5
+function quantizedNetwork() {
+    const tensors = {...BIASES};
+    for (const [name, [, values]] of Object.entries(WEIGHTS)) {
+        const packed = pack(values.map((value) => 2 * value + 3), 3);
+        tensors[name] = [[packed.length], packed, 'U8'];
+        tensors[`${name}.scales`] = [[Math.ceil(values.length / 32)], new Array(Math.ceil(values.length / 32)).fill(0.5), 'F16'];
+    }
+    const shapes = Object.fromEntries(Object.entries(WEIGHTS).map(([name, [shape]]) => [name, shape]));
+    return safetensors(tensors, {'channels': '2', 'dilations': '[2]', 'bits': '3', 'shapes': JSON.stringify(shapes)});
 }
 
 
@@ -52,7 +87,10 @@ test('parseSafetensors', () => {
     assert.deepEqual(tensors.a.shape, [2]);
     assert.deepEqual([...tensors.a.data], [1, 2]);
     assert.deepEqual([...tensors.b.data], [3]);
-    assert.throws(() => parseSafetensors(safetensors({'a': [[1], [1]]}, {}, 'F16')), /a: dtype F16, not F32/);
+    assert.throws(() => parseSafetensors(safetensors({'a': [[1], [1n], 'I64']}, {})), /a: dtype I64, not F32, F16, or U8/);
+    const mixed = parseSafetensors(safetensors({'a': [[2], [0.5, -2], 'F16'], 'b': [[3], [1, 2, 255], 'U8']}, {}));
+    assert.deepEqual([...mixed.tensors.a.data], [0.5, -2]);
+    assert.deepEqual([...mixed.tensors.b.data], [1, 2, 255]);
     assert.deepEqual(parseSafetensors(safetensors({'a': [[1], [1]]}, undefined)).metadata, {});
 });
 
@@ -81,4 +119,12 @@ test('Hearer.logProbs', () => {
         assert.ok(Math.abs(logProbs[ix] - value) < 1e-5, `${ix}: ${logProbs[ix]} != ${value}`);
     }
     assert.equal(hearer.logProbs(new Float32Array(0), 0).length, 0);
+});
+
+
+test('Hearer, quantized weights', () => {
+    const frames = new Float32Array(4 * BANDS).map((_, ix) => Math.sin(ix));
+    const quantized = new Hearer(quantizedNetwork()).logProbs(frames, 4);
+    const float = new Hearer(smallNetwork()).logProbs(frames, 4);
+    assert.deepEqual([...quantized], [...float]);
 });

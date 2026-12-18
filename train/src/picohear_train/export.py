@@ -2,14 +2,22 @@
 # https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
 # Export a trained model for lib/model.js: batch norm folded into the convolution before it (a scale and a bias per
-# channel), the weights float32, in a safetensors file (an 8-byte header size, a JSON header, then the tensors) - its
-# metadata the network's shape. With --check, also a parity file: a clip's log-mel frames and phone log-probabilities as
-# PyTorch computes them, for lib/model.js's test.
+# channel), in a safetensors file (an 8-byte header size, a JSON header, then the tensors) - its metadata the network's
+# shape. With --check, also a parity file: a clip's log-mel frames and phone log-probabilities as PyTorch computes them
+# (unquantized), for lib/model.js's test.
 #
-#     python -m picohear_train.export <model.pt> <out.safetensors> [--check <clip.wav> <check.json>]
+# The weights are float32, or with --bits, quantized: each group of 32 (in order) is a float16 scale and a signed
+# integer per weight (from -(2^(bits-1) - 1) to 2^(bits-1) - 1) - the weight is their product. A quantized weight is two
+# tensors, <name> (U8 - the integers plus 2^(bits-1) - 1, packed: integer i is bits i * bits to (i + 1) * bits, least
+# significant first) and <name>.scales (F16); the metadata has the bits and the weights' shapes (JSON). The biases stay
+# float32. Each group's scale is the one, of its largest weight over 2^(bits-1) - 1 times 0.5 to 1, that best fits it
+# (least squared error).
+#
+#     python -m picohear_train.export <model.pt> <out.safetensors> [--bits <3-8>] [--check <clip.wav> <check.json>]
 
 import argparse
 import json
+import os
 import struct
 
 import numpy
@@ -42,12 +50,58 @@ def tensors(model):
     return {name: tensor.detach().cpu().numpy().astype(numpy.float32) for name, tensor in out.items()}
 
 
-# Write a safetensors file
+# A weight's quantized integers (from 0 to 2^bits - 2) and float16 scales - groups of GROUP weights, in order (the last
+# group may be short)
+GROUP = 32
+
+
+def quantize(array, bits):
+    top = 2 ** (bits - 1) - 1
+    groups = numpy.zeros(-(-array.size // GROUP) * GROUP)
+    groups[:array.size] = array.reshape(-1)
+    groups = groups.reshape(-1, GROUP)
+    largest = numpy.abs(groups).max(axis=1, keepdims=True) / top
+    best_error = numpy.full((len(groups), 1), numpy.inf)
+    best_scales = numpy.ones((len(groups), 1), dtype=numpy.float16)
+    for share in numpy.linspace(0.5, 1, 26):
+        scales = (largest * share).astype(numpy.float16)
+        scales[scales == 0] = 1
+        integers = numpy.clip(numpy.round(groups / scales.astype(numpy.float64)), -top, top)
+        error = ((integers * scales.astype(numpy.float64) - groups) ** 2).sum(axis=1, keepdims=True)
+        better = error < best_error
+        best_error = numpy.where(better, error, best_error)
+        best_scales = numpy.where(better, scales, best_scales)
+    integers = numpy.clip(numpy.round(groups / best_scales.astype(numpy.float64)), -top, top)
+    return (integers + top).astype(numpy.int64).reshape(-1)[:array.size], best_scales.reshape(-1)
+
+
+# Integers of bits each, packed into bytes (least significant bit first)
+def pack(integers, bits):
+    return numpy.packbits(((integers[:, None] >> numpy.arange(bits)) & 1).astype(numpy.uint8).reshape(-1), bitorder='little')
+
+
+# The tensors with their weights quantized
+def quantized(arrays, bits):
+    out = {}
+    for name, array in arrays.items():
+        if name.endswith('.weight'):
+            integers, scales = quantize(array, bits)
+            out[name] = pack(integers, bits)
+            out[f'{name}.scales'] = scales
+        else:
+            out[name] = array
+    return out
+
+
+# Write a safetensors file (float32, float16, and uint8 tensors)
+DTYPES = {numpy.dtype(numpy.float32): 'F32', numpy.dtype(numpy.float16): 'F16', numpy.dtype(numpy.uint8): 'U8'}
+
+
 def write_safetensors(path, arrays, metadata):
     header = {'__metadata__': {key: str(value) for key, value in metadata.items()}}
     offset = 0
     for name, array in arrays.items():
-        header[name] = {'dtype': 'F32', 'shape': list(array.shape), 'data_offsets': [offset, offset + array.nbytes]}
+        header[name] = {'dtype': DTYPES[array.dtype], 'shape': list(array.shape), 'data_offsets': [offset, offset + array.nbytes]}
         offset += array.nbytes
     header_bytes = json.dumps(header, separators=(',', ':')).encode('utf-8')
     header_bytes += b' ' * (-len(header_bytes) % 8)
@@ -63,6 +117,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('model')
     parser.add_argument('out')
+    parser.add_argument('--bits', type=int, choices=range(3, 9), help='quantize the weights to this many bits')
     parser.add_argument('--check', nargs=2, metavar=('WAV', 'JSON'))
     args = parser.parse_args()
     state = torch.load(args.model, map_location='cpu')
@@ -73,9 +128,16 @@ def main():
     model.eval()
     dilations = [block.depthwise.dilation[0] for block in model.blocks]
     arrays = tensors(model)
-    write_safetensors(args.out, arrays, {'channels': state['channels'], 'dilations': json.dumps(dilations), 'epoch': state['epoch']})
+    metadata = {'channels': state['channels'], 'dilations': json.dumps(dilations), 'epoch': state['epoch']}
+    if args.bits:
+        metadata['bits'] = args.bits
+        metadata['shapes'] = json.dumps({name: list(array.shape) for name, array in arrays.items() if name.endswith('.weight')})
+        write_safetensors(args.out, quantized(arrays, args.bits), metadata)
+    else:
+        write_safetensors(args.out, arrays, metadata)
     parameters = sum(array.size for array in arrays.values())
-    print(f'{args.out}: {parameters:,} parameters (batch norm folded), epoch {state["epoch"]}')
+    print(f'{args.out}: {parameters:,} parameters (batch norm folded){f", {args.bits}-bit" if args.bits else ""}, epoch {state["epoch"]}, '
+          f'{os.path.getsize(args.out) / 1e6:.2f} MB')
 
     # The parity file: a clip's frames and log-probabilities
     if args.check:
