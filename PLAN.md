@@ -103,6 +103,11 @@ dev phrases spoken by eight macOS training voices), and it agrees - R-q4 (lm 0.7
 20.9%; weight 0.5 46.6%; 0.7 49.3%; 0.9 52.0%; 0.95 53.0%; 0.97 53.3% (wrong 0.6%); 0.99 54.5% (wrong 0.7%). Kept: 0.97
 (fewer wrong). R never heard a generated voice - RW has.
 
+Language model look-ahead (each trie node's best unigram below it, added while a word is partial, for pruning) - RW's
+outputs, people-dev word error (lm 0.7, bonus 0): beam 16 31.0% -> 27.7%, 32 27.6% -> 26.0%, 64 25.8% -> 25.0%, 128
+24.8% -> 24.4%. The weights, rechecked with it, are still flat at lm 0.6 to 0.8 and bonus -0.5 to 0.5. The decoder's
+defaults are now beam 64, lm 0.7, bonus 0.
+
 The corpus: pg84 (Frankenstein) is pinned but no source matches its SHA-256, so corpus.js skips it - the corpus is
 the other books' 51,927 sentences.
 
