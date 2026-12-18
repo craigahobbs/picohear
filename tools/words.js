@@ -5,10 +5,9 @@
 // sentences: lowercase words, each word's phones as PicoVox's front end says them). The held-out sentences (tools/speech.js's
 // "val") are left out.
 //
-//     node tools/words.js <sentences.jsonl> <words.bin> [<phrases.jsonl>...] [--min-count=1]
+//     node tools/words.js <sentences.jsonl> <words.bin> [--min-count=1]
 //
-// A site's expected phrases (tools/phrases.js) add their words to the word list (after the corpus's, with their phones),
-// not to the language model - the decoder favors the phrases themselves (lib/decoder.js's expect).
+// A site's expected phrases (tools/phrases.js) add their words when the site loads (lib/words.js's addWords).
 //
 // The language model is an interpolated Kneser-Ney bigram (discount 0.75): a seen pair's probability is its discounted
 // count plus a share of the word's "continuation" probability (how many words it follows); an unseen pair's is that
@@ -25,7 +24,7 @@ const DISCOUNT = 0.75;
 
 // Main
 const args = process.argv.slice(2);
-const [sentencesPath, outPath, ...phrasesPaths] = args.filter((arg) => !arg.startsWith('--'));
+const [sentencesPath, outPath] = args.filter((arg) => !arg.startsWith('--'));
 const minCount = Number(args.find((arg) => arg.startsWith('--min-count='))?.slice(12) ?? 1);
 const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
     .filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 !== 0);
@@ -46,20 +45,6 @@ for (const sentence of sentences) {
 const words = [...counts.keys()].sort((first, second) => counts.get(second) - counts.get(first) || (first < second ? -1 : 1));
 const phones = words.map((word) => [...pronunciations.get(word).entries()].sort((first, second) => second[1] - first[1])[0][0]);
 
-// The phrases' words not in the corpus
-for (const phrasesPath of phrasesPaths) {
-    for (const line of readFileSync(phrasesPath, 'utf8').trim().split('\n')) {
-        const phrase = JSON.parse(line);
-        const groups = phrase.phones.split(' | ');
-        for (const [ix, word] of phrase.text.split(' ').entries()) {
-            if (!counts.has(word)) {
-                counts.set(word, 0);
-                words.push(word);
-                phones.push(groups[ix]);
-            }
-        }
-    }
-}
 const index = new Map(words.map((word, ix) => [word, ix]));
 
 // The bigram counts
@@ -83,7 +68,7 @@ for (const following of pairs.values()) {
         pairTotal += 1;
     }
 }
-const unigram = (word) => (continuations.get(word) ?? 0.5) / pairTotal;
+const unigram = (word) => continuations.get(word) / pairTotal;
 
 // Each context's kept pairs' interpolated probabilities, and its backoff weight
 const backoffs = {};
@@ -109,6 +94,5 @@ const bytes = encodeWords({
 });
 writeFileSync(outPath, bytes);
 const pairCount = Object.values(bigrams).reduce((sum, list) => sum + list.length, 0);
-const added = words.filter((word) => counts.get(word) === 0).length;
-console.log(`${outPath}: ${(bytes.length / 1e6).toFixed(2)} MB - ${words.length} words (${added} from the phrases), ${pairCount} pairs ` +
+console.log(`${outPath}: ${(bytes.length / 1e6).toFixed(2)} MB - ${words.length} words, ${pairCount} pairs ` +
     `(seen at least ${minCount} times), from ${sentences.length} sentences`);

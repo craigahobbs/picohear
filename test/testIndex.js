@@ -37,3 +37,13 @@ test('PicoHear.transcribe', () => {
     assert.equal(hearer.transcribe(new Float32Array(8000)), 'a');
     assert.equal(hearer.transcribe(new Float32Array(100)), '');
 });
+
+
+test('PicoHear.expect', () => {
+    const words = encodeWords({'words': ['a'], 'phones': ['AH'], 'unigrams': [-1, -1], 'backoffs': {}, 'bigrams': {}});
+    const hearer = new PicoHear(sayingAh(), words);
+    hearer.expect([{'text': 'uh', 'phones': 'AH'}]);
+    assert.equal(hearer.transcribe(new Float32Array(8000)), 'uh');
+    hearer.expect([{'text': 'a', 'phones': 'AH'}], 0.5);
+    assert.equal(hearer.transcribe(new Float32Array(8000)), 'a');
+});

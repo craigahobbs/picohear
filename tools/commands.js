@@ -7,11 +7,11 @@
 // the case's context, its slot values checked - and how often a "none" case (not a command, said on the home page) acts.
 // The decoder's options default to its own (lib/decoder.js's decode).
 //
-//     node tools/commands.js <words.bin> <outputs prefix> [--phrases=<phrases.jsonl>] [--phrase-weight=0.5] [--beam=<n>]
+//     node tools/commands.js <words.bin> <outputs prefix> [--phrases=<phrases.jsonl>] [--phrase-weight=<weight>] [--beam=<n>]
 //         [--lm-weight=<weight>] [--word-bonus=<bonus>] [--failures=<count>]
 
 import {Decoder} from '../lib/decoder.js';
-import {parseWords} from '../lib/words.js';
+import {addWords, parseWords} from '../lib/words.js';
 import {createHash} from 'node:crypto';
 import process from 'node:process';
 import {readFileSync} from 'node:fs';
@@ -26,9 +26,10 @@ const {Tokenizer, compileCommands} = await import(new URL('build/compileCommands
 const args = process.argv.slice(2);
 const option = (name, fallback) => args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
 const [wordsPath, outputs] = args.filter((arg) => !arg.startsWith('--'));
-const decoder = new Decoder(parseWords(readFileSync(wordsPath)));
+const phrases = option('phrases') === undefined ? [] : readFileSync(option('phrases'), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+const decoder = new Decoder(addWords(parseWords(readFileSync(wordsPath)), phrases));
 if (option('phrases') !== undefined) {
-    decoder.expect(readFileSync(option('phrases'), 'utf8').trim().split('\n').map((line) => JSON.parse(line).text), Number(option('phrase-weight', 0.5)));
+    decoder.expect(phrases.map(({text}) => text), ...(option('phrase-weight') === undefined ? [] : [Number(option('phrase-weight'))]));
 }
 const options = Object.fromEntries([['beam', 'beam'], ['lmWeight', 'lm-weight'], ['wordBonus', 'word-bonus']]
     .filter(([, name]) => args.some((arg) => arg.startsWith(`--${name}=`))).map(([key, name]) => [key, Number(option(name))]));

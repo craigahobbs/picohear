@@ -109,7 +109,7 @@ test('Decoder.languageModel', () => {
 test('Decoder.expect - the phrases are favored', () => {
     const decoder = new Decoder(WORDS);
     assert.deepEqual(decoder.decode(frames('AH', '-', 'T', 'UW', '-')), ['a', 'two']);
-    decoder.expect(['a too', 'a zebra']);
+    decoder.expect(['a too', 'a zebra'], 0.5);
     assert.deepEqual(decoder.decode(frames('AH', '-', 'T', 'UW', '-')), ['a', 'too']);
     assert.ok(decoder.languageModel(0, 4) > Math.log(0.5));
     assert.equal(decoder.languageModel(1, 2), Math.log(0.5) - 2);
