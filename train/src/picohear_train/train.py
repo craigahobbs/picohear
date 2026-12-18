@@ -74,7 +74,7 @@ def phone_error_rate(model, clips, bank, device):
         for indexes in batches(clips, 400, 64, 0):
             audio, lengths = batch_audio(clips, indexes, device)
             frames, counts = log_mel(audio, lengths, bank)
-            log_probs = model(frames).cpu()
+            log_probs = model(frames, counts).cpu()
             for row, ix in enumerate(indexes):
                 errors += edit_distance(greedy(log_probs[row], int(output_frames(counts[row]))), clips[ix]['labels'])
                 total += len(clips[ix]['labels'])
@@ -132,7 +132,7 @@ def main():
             audio, lengths, item_banks = augment(audio, lengths, banks, generator)
             frames, counts = log_mel(audio, lengths, item_banks)
             frames = spec_augment(frames, counts, generator)
-            log_probs = model(frames)
+            log_probs = model(frames, counts)
             labels = torch.tensor([label for ix in indexes for label in train[ix]['labels']], dtype=torch.long)
             label_lengths = torch.tensor([len(train[ix]['labels']) for ix in indexes], dtype=torch.long)
             loss = functional.ctc_loss(log_probs.transpose(0, 1).cpu(), labels, output_frames(counts).cpu(), label_lengths, zero_infinity=True)
