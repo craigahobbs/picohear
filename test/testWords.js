@@ -52,13 +52,12 @@ test('addWords', () => {
         'backoffs': {'0': -0.5, '2': -0.25},
         'bigrams': {'2': [[0, -0.2], [1, -2]], '0': [[2, -0.7], [1, -0.3]]}
     };
-    const phrases = [{'text': 'a dog', 'phones': 'AH | D AO G'}, {'text': 'dog cat bird', 'phones': 'D AO G | K AE T | B ER D'}];
-    assert.deepEqual(addWords(words, phrases), {
+    assert.deepEqual(addWords(words, {'a': 'AH', 'dog': 'D AO G', 'cat': 'K AE T', 'bird': 'B ER D'}), {
         'words': ['a', 'cat', 'dog', 'bird'],
         'phones': ['AH', 'K AE T', 'D AO G', 'B ER D'],
         'unigrams': [-1, -3, -3, -3, -0.5],
         'backoffs': {'0': -0.5, '4': -0.25},
         'bigrams': {'4': [[0, -0.2], [1, -2]], '0': [[4, -0.7], [1, -0.3]]}
     });
-    assert.deepEqual(addWords(words, [{'text': 'a cat', 'phones': 'AH | K AE T'}]), words);
+    assert.deepEqual(addWords(words, {'a': 'AH', 'cat': 'K AE T'}), words);
 });

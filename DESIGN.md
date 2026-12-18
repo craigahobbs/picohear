@@ -51,8 +51,9 @@ teaches that synthesizer - PLAN.md's runs A to M), so the network hears people:
    file (`lib/words.js`): varint word indexes and one-byte log-probabilities (tenths of a nat - no measurable cost),
    0.9 MB (0.5 MB with brotli) for 22K words and 216K pairs.
 5. **The decoder** (code) - a beam search for the words whose phones best fit the network's, weighted by the language
-   model, and optionally favoring a list of expected phrases (a site's commands). Its text is spoken-form words -
-   lowercase, numbers as words, as they're heard.
+   model, and optionally favoring a site's expected phrases (its commands): their model (`phraseModel` - each word's
+   phones, and how often each word follows another), made when the site is built, is mixed into the language model.
+   Its text is spoken-form words - lowercase, numbers as words, as they're heard.
 6. **The written form** (code, `lib/numbers.js`) - the spoken numbers as digits: "transfer one hundred dollars" is
    "transfer 100 dollars", "two point five" is "2.5". It inverts PicoVox's `numberWords` - its tests turn every number
    PicoVox says, to a million, back into its digits. A lone "one" stays a word ("which one", "no one") unless a unit

@@ -7,8 +7,8 @@
 //
 //     node tools/words.js <sentences.jsonl> <words.bin> [--min-count=1]
 //
-// A site's expected phrases (tools/phrases.js) add their words when the site loads (lib/words.js's addWords). The filler
-// sounds (tools/fillers.js) the corpus lacks are added the same way.
+// A site's expected phrases (PicoHear.expect's phrase model) add their words when the site loads (lib/words.js's
+// addWords). The filler sounds (tools/fillers.js) the corpus lacks are added here.
 //
 // The language model is an interpolated Kneser-Ney bigram (discount 0.75): a seen pair's probability is its discounted
 // count plus a share of the word's "continuation" probability (how many words it follows); an unseen pair's is that

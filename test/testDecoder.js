@@ -1,7 +1,7 @@
 // Licensed under the MIT License
 // https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
-import {Decoder, PHONES} from '../lib/decoder.js';
+import {Decoder, PHONES, phraseModel} from '../lib/decoder.js';
 import {strict as assert} from 'node:assert';
 import test from 'node:test';
 
@@ -109,7 +109,7 @@ test('Decoder.languageModel', () => {
 test('Decoder.expect - the phrases are favored', () => {
     const decoder = new Decoder(WORDS);
     assert.deepEqual(decoder.decode(frames('AH', '-', 'T', 'UW', '-')), ['a', 'two']);
-    decoder.expect(['a too', 'a zebra'], 0.5);
+    decoder.expect(phraseModel([{'text': 'a too', 'phones': 'AH | T UW'}, {'text': 'a zebra', 'phones': 'AH | Z IY B R AH'}]), 0.5);
     assert.deepEqual(decoder.decode(frames('AH', '-', 'T', 'UW', '-')), ['a', 'too']);
     assert.ok(decoder.languageModel(0, 4) > Math.log(0.5));
     assert.equal(decoder.languageModel(1, 2), Math.log(0.5) - 2);
@@ -118,7 +118,7 @@ test('Decoder.expect - the phrases are favored', () => {
 
 test('Decoder.expect - its weight', () => {
     const decoder = new Decoder(WORDS);
-    decoder.expect(['a too'], 0.01);
+    decoder.expect(phraseModel([{'text': 'a too', 'phones': 'AH | T UW'}]), 0.01);
     assert.deepEqual(decoder.decode(frames('AH', '-', 'T', 'UW', '-')), ['a', 'two']);
     assert.ok(Math.abs(decoder.languageModel(0, 3) - Math.log(0.99 * Math.exp(-0.1))) < 1e-9);
 });
@@ -132,4 +132,12 @@ test('Decoder, look-ahead - the likelier word outlasts the rarer, mid-word', () 
     logProbs[40 + 1 + PHONES.indexOf('AE')] = Math.log(0.9);
     logProbs[80 + 1 + PHONES.indexOf('T')] = Math.log(0.9);
     assert.deepEqual(decoder.decode(logProbs, {'beam': 1}), ['cat']);
+});
+
+
+test('phraseModel', () => {
+    assert.deepEqual(phraseModel([{'text': 'a too', 'phones': 'AH | T UW'}, {'text': 'a cat a', 'phones': 'AH | K AE T | AH'}]), {
+        'words': {'a': 'AH', 'too': 'T UW', 'cat': 'K AE T'},
+        'pairs': [['', 'a', 2], ['a', 'too', 1], ['a', 'cat', 1], ['a', '', 1], ['too', '', 1], ['cat', 'a', 1]]
+    });
 });

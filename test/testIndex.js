@@ -1,7 +1,7 @@
 // Licensed under the MIT License
 // https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
-import {BANDS, PHONES, PicoHear, encodeWords} from '../lib/index.js';
+import {BANDS, PHONES, PicoHear, encodeWords, phraseModel} from '../lib/index.js';
 import {strict as assert} from 'node:assert';
 import test from 'node:test';
 
@@ -42,8 +42,8 @@ test('PicoHear.transcribe', () => {
 test('PicoHear.expect', () => {
     const words = encodeWords({'words': ['a'], 'phones': ['AH'], 'unigrams': [-1, -1], 'backoffs': {}, 'bigrams': {}});
     const hearer = new PicoHear(sayingAh(), words);
-    hearer.expect([{'text': 'uh', 'phones': 'AH'}]);
+    hearer.expect(phraseModel([{'text': 'uh', 'phones': 'AH'}]));
     assert.equal(hearer.transcribe(new Float32Array(8000)), 'uh');
-    hearer.expect([{'text': 'a', 'phones': 'AH'}], 0.5);
+    hearer.expect(phraseModel([{'text': 'a', 'phones': 'AH'}]), 0.5);
     assert.equal(hearer.transcribe(new Float32Array(8000)), 'a');
 });

@@ -17,8 +17,9 @@ there when it happens).
 
 - `tools/` - Node tools that make the data, with PicoVox's front end and G2P (the labels' one definition):
   `corpus.js` (the books' sentences and their phones), `speech.js` (the training speech - Phonon through Ollama, PicoVox,
-  macOS voices), `people.js` (LibriSpeech), `testset.js` (the test sets), `words.js` (the word file), `phrases.js` (a
-  site's phrases), and the measurements - `hear.js` (the package's outputs for a set), `wer.js`, `commands.js`
+  macOS voices), `people.js` (LibriSpeech), `testset.js` (the test sets), `words.js` (the word file), and the
+  measurements - `hear.js` (the package's outputs for a set), `wer.js`, `commands.js` (with `site.js` -
+  voice-commands' bank site, compiled by its compiler: the commands and the site's phrase model)
 - `train/` - the training, the Python package `picohear_train` (`train/src/picohear_train/__init__.py` documents each
   module), run in `build/venv-train` (`make build/venv-train.build` - PyTorch and numpy); its data in `train/data/`
 - `build/` - gitignored: the environment, the data (`build/data/`), and the runs

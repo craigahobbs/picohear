@@ -5,11 +5,13 @@
 // for the test set's commands - python -m picohear_train.outputs), written (numbers as digits), matched by
 // voice-commands' text matcher (../voice-commands - its bank site's commands.json and dev cases, test/bank-dev.json) in
 // the case's context, its slot values checked - and how often a "none" case (not a command, said on the home page) acts.
-// The decoder's options default to its own (lib/decoder.js's decode).
+// The decoder expects the site's phrases (its compiler's phrase model), with their share of the language model
+// --phrase-weight (0 - none: the plain decoder). The decoder's options default to its own (lib/decoder.js's decode).
 //
-//     node tools/commands.js <words.bin> <outputs prefix> [--phrases=<phrases.jsonl>] [--phrase-weight=<weight>] [--beam=<n>]
-//         [--lm-weight=<weight>] [--word-bonus=<bonus>] [--failures=<count>]
+//     node tools/commands.js <words.bin> <outputs prefix> [--phrase-weight=<weight>] [--beam=<n>] [--lm-weight=<weight>]
+//         [--word-bonus=<bonus>] [--failures=<count>]
 
+import {SITE, siteCommands} from './site.js';
 import {Decoder} from '../lib/decoder.js';
 import {addWords, parseWords} from '../lib/words.js';
 import {createHash} from 'node:crypto';
@@ -17,29 +19,27 @@ import process from 'node:process';
 import {readFileSync} from 'node:fs';
 import {writtenText} from '../lib/numbers.js';
 
-const site = new URL('../../voice-commands/', import.meta.url);
-const {CommandChooser} = await import(new URL('lib/chooser.js', site));
-const {Tokenizer, compileCommands} = await import(new URL('build/compileCommands.mjs', site));
+const {CommandChooser} = await import(new URL('lib/chooser.js', SITE));
 
 
 // Main
 const args = process.argv.slice(2);
 const option = (name, fallback) => args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
 const [wordsPath, outputs] = args.filter((arg) => !arg.startsWith('--'));
-const phrases = option('phrases') === undefined ? [] : readFileSync(option('phrases'), 'utf8').trim().split('\n').map((line) => JSON.parse(line));
-const decoder = new Decoder(addWords(parseWords(readFileSync(wordsPath)), phrases));
-if (option('phrases') !== undefined) {
-    decoder.expect(phrases.map(({text}) => text), ...(option('phrase-weight') === undefined ? [] : [Number(option('phrase-weight'))]));
+const compiled = await siteCommands();
+const words = parseWords(readFileSync(wordsPath));
+let decoder = new Decoder(words);
+if (option('phrase-weight') !== '0') {
+    decoder = new Decoder(addWords(words, compiled.expect.words));
+    decoder.expect(compiled.expect, ...(option('phrase-weight') === undefined ? [] : [Number(option('phrase-weight'))]));
 }
 const options = Object.fromEntries([['beam', 'beam'], ['lmWeight', 'lm-weight'], ['wordBonus', 'word-bonus']]
     .filter(([, name]) => args.some((arg) => arg.startsWith(`--${name}=`))).map(([key, name]) => [key, Number(option(name))]));
 
 // The site's matcher, and its dev cases by their phrase's hash (the test set's clip names)
-const tree = JSON.parse(readFileSync(new URL('commands.json', site), 'utf8'));
-const compiled = compileCommands(tree, new Tokenizer(JSON.parse(readFileSync(new URL('build/download/tokenizer.json', site), 'utf8'))), 1);
 const chooser = new CommandChooser(compiled);
 const cases = new Map();
-const bank = JSON.parse(readFileSync(new URL('test/bank-dev.json', site), 'utf8'));
+const bank = JSON.parse(readFileSync(new URL('test/bank-dev.json', SITE), 'utf8'));
 const items = [
     ...Object.entries(bank.commands).flatMap(([id, phrases]) => phrases.map((phrase) => (typeof phrase === 'string' ? {phrase, 'expect': id} : {...phrase, 'expect': id}))),
     ...(bank.none ?? []).map((phrase) => (typeof phrase === 'string' ? {phrase, 'expect': null} : {...phrase, 'expect': null}))

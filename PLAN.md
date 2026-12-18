@@ -55,7 +55,8 @@ sentences, tools/words.js; its weight 0.8 and word bonus 2, tuned on val-voice; 
 The beam matters (val-voice: 16 - 37.7%, 64 - 32.3%, 128 - 31.6%): the language model scores a word only at its end.
 
 Commands found (tools/commands.js - the decoder's written text, voice-commands' text matcher, the bank site's dev cases
-in the macOS test voices, 2416 cases; the bank site's phrases expected - tools/phrases.js, lib/decoder.js's expect):
+in the macOS test voices, 2416 cases; the bank site's phrases expected - then tools/phrases.js, now voice-commands'
+compiler, lib/decoder.js's expect):
 
 | Run | No phrases | Phrases 0.5 | Phrases 0.9 | Phrases 0.97 |
 | --- | --- | --- | --- | --- |

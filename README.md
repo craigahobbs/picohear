@@ -12,13 +12,14 @@ Part of the PicoVox family: [PicoVox](https://github.com/craigahobbs/picovox) sp
 ## Usage
 
 ```javascript
-import {PicoHear} from 'picohear';
+import {PicoHear, phraseModel} from 'picohear';
 
 // The model's two files (model/), as bytes
 const hearer = new PicoHear(modelBytes, wordsBytes);
 
-// Optionally, favor a site's phrases - spoken-form words and their phones (tools/phrases.js makes them)
-hearer.expect(phrases);
+// Optionally, favor a site's phrases - their model (phraseModel makes it from each phrase's spoken-form words and
+// their phones, as a site is built: each word's phones, and how often each word follows another)
+hearer.expect(phraseModel([{'text': 'transfer fifty dollars', 'phones': 'T R AE N S F ER | F IH F T IY | D AA L ER Z'}]));
 
 // An utterance's 16 kHz samples (a Float32Array, -1 to 1) to text
 const text = hearer.transcribe(audio);
