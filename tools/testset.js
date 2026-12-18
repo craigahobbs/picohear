@@ -6,6 +6,8 @@
 //
 // - general: held-out corpus sentences (the speech's "val" sentences), spoken by eight macOS voices (say - macOS only)
 // - commands: voice-commands' bank dev phrases, from its cache of the same voices' speech (../voice-commands/test/cache)
+// - commands-dev: the same phrases spoken by eight other macOS voices (training voices - tools/speech.js's macOS voices),
+//   for choosing the decoder's command settings (the phrases' weight) - the test sets choose nothing
 // - human: people - LibriSpeech's test-clean, 40 people reading (CC BY 4.0, https://www.openslr.org/12), its FLAC
 //   converted by afconvert (macOS only)
 //
@@ -22,6 +24,10 @@ import process from 'node:process';
 const VOICES = [
     'Samantha (English (US))', 'Daniel (English (UK))', 'Karen', 'Moira (English (Ireland))', 'Aman (English (India))',
     'Tessa', 'Reed (English (US))', 'Grandma (English (UK))'
+];
+const DEV_VOICES = [
+    'Eddy (English (US))', 'Flo (English (UK))', 'Grandpa (English (US))', 'Rocko (English (UK))', 'Sandy (English (US))',
+    'Shelley (English (UK))', 'Rishi (English (India))', 'Tara (English (India))'
 ];
 const voiceName = (voice) => voice.replace(/[^A-Za-z]+/g, '-').replace(/-$/, '');
 
@@ -74,6 +80,13 @@ for (const voice of VOICES) {
     }
 }
 
+for (const voice of DEV_VOICES) {
+    for (const phrase of phrases) {
+        const hash = createHash('sha256').update(phrase).digest('hex').slice(0, 16);
+        clips.push({'path': `commands-dev/${voiceName(voice)}/${hash}.wav`, 'set': 'commands-dev', voice, 'speak': phrase, ...label(phrase)});
+    }
+}
+
 // Human: LibriSpeech's test-clean utterances
 for (const {speaker, id, flac, text} of await utterances('test-clean')) {
     clips.push({'path': `human/${speaker}/${id}.wav`, 'set': 'human', 'voice': `librispeech-${speaker}`, flac, ...label(text)});
@@ -98,4 +111,4 @@ await Promise.all(Array.from({'length': 8}, async () => {
 }));
 writeFileSync(`${outDir}/clips.jsonl`, `${clips.map(({speak, source, flac, ...clip}) => JSON.stringify(clip)).join('\n')}\n`);
 const count = (set) => clips.filter((clip) => clip.set === set).length;
-console.log(`${outDir}/clips.jsonl: general ${count('general')}, commands ${count('commands')}, human ${count('human')}`);
+console.log(`${outDir}/clips.jsonl: general ${count('general')}, commands ${count('commands')}, commands-dev ${count('commands-dev')}, human ${count('human')}`);

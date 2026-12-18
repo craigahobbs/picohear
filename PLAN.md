@@ -99,7 +99,9 @@ and bonus 0 to 0.5):
 | 4 bits, fine-tuned (R-q4) | 0.30 MB | 31.7% | 32.3% |
 
 The phrases' weight (0.97) was chosen on test-commands - against the rule. testset.js now makes commands-dev (the bank's
-dev phrases spoken by eight macOS training voices) to choose it on.
+dev phrases spoken by eight macOS training voices), and it agrees - R-q4 (lm 0.7, bonus 0), commands found: no phrases
+20.9%; weight 0.5 46.6%; 0.7 49.3%; 0.9 52.0%; 0.95 53.0%; 0.97 53.3% (wrong 0.6%); 0.99 54.5% (wrong 0.7%). Kept: 0.97
+(fewer wrong). R never heard a generated voice - RW has.
 
 The corpus: pg84 (Frankenstein) is pinned but no source matches its SHA-256, so corpus.js skips it - the corpus is
 the other books' 51,927 sentences.
