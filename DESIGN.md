@@ -41,7 +41,10 @@ teaches that synthesizer - PLAN.md's runs A to M), so the network hears people:
 1. **The front end** (code) - 16 kHz audio to log-mel frames: 32 ms windows every 10 ms (the first at the first
    sample, no padding), 80 bands from 60 to 7600 Hz, each band's mean over the utterance removed. A whole utterance at
    a time - the voice detector's, after its speech ends.
-2. **The network** (weights) - log-mel frames to the 39 ARPAbet phones (and CTC's blank) every 20 ms.
+2. **The network** (weights) - log-mel frames to the 39 ARPAbet phones (and CTC's blank) every 20 ms. Exported
+   (`export.py`) with batch norm folded into the convolutions, as a safetensors file - float32, or quantized: each group
+   of 32 weights is a float16 scale and a small signed integer per weight (`--bits`, packed), dequantized on load
+   (`lib/model.js`). A 512-channel network is 7.3 MB as float32, 1.0 MB at 4 bits.
 3. **The words** (data) - a word list and each word's phones, from PicoVox's G2P - the one definition of how a word
    sounds, shared with the training labels.
 4. **The language model** (data) - an interpolated Kneser-Ney word bigram. The words and the language model are one
