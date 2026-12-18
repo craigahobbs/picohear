@@ -85,6 +85,9 @@ package hears (tools/hear.js) - run W, people-dev word error (beam 64, lm 0.8, b
 | 4 | 1.04 MB (0.92 MB brotli) | 54.3% |
 | 3 | 0.81 MB | 64.3% |
 
+The corpus: pg84 (Frankenstein) is pinned but no source matches its SHA-256, so corpus.js skips it - the corpus is
+the other books' 51,927 sentences.
+
 Quantization-aware fine-tuning (train.py --init <best.pt> --bits 4): the weights' forward values quantized as the export
 stores them, their gradients straight through - its 4-bit export matches its float network to 1e-3. Next: fine-tune R
 and RW, and measure.

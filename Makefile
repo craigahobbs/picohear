@@ -4,12 +4,14 @@
 
 .PHONY: help
 help:
-	@echo 'usage: make [corpus|speech|people|testset|train|clean|superclean]'
+	@echo 'usage: make [corpus|speech|people|testset|train|words|export|clean|superclean]'
 	@echo '  corpus   - the pinned books'"'"' sentences and their phones (build/data/sentences.jsonl)'
 	@echo '  speech   - the generated training speech: Phonon (Ollama), PicoVox, and macOS voices (build/data/speech/)'
 	@echo '  people   - people'"'"'s training speech: LibriSpeech train-clean-100 and dev-clean (build/data/people/ - macOS)'
 	@echo '  testset  - the test sets: macOS voices and people (LibriSpeech), never trained on (build/data/test/ - macOS)'
 	@echo '  train    - train the phone network (build/train/run)'
+	@echo '  words    - the words and language model (build/words/words.bin)'
+	@echo '  export   - the trained network, quantized (build/model/picohear.safetensors - EXPORT_BITS, default 4)'
 
 
 node_modules: package.json
@@ -31,7 +33,8 @@ build/venv-train.build: train/requirements.txt
 # The data
 .PHONY: corpus speech people testset
 corpus: build/data/sentences.jsonl
-build/data/sentences.jsonl: tools/corpus.js train/data/books.json node_modules
+# (node_modules is order-only: an npm install doesn't redo the data)
+build/data/sentences.jsonl: tools/corpus.js train/data/books.json | node_modules
 	mkdir -p build/data
 	node tools/corpus.js $@
 
@@ -54,6 +57,20 @@ TRAIN_PYTHON := env PYTHONPATH=$(CURDIR)/train/src build/venv-train/bin/python -
 train: build/venv-train.build
 	$(TRAIN_PYTHON) -m picohear_train.train build/data/speech/clips.jsonl build/data/test/clips.jsonl $(TRAIN_DIR)/run \
 		--people build/data/people/clips.jsonl $(TRAIN_ARGS)
+
+
+# The words and language model, and the exported network
+EXPORT_BITS ?= 4
+
+.PHONY: words export
+words: build/words/words.bin
+build/words/words.bin: build/data/sentences.jsonl tools/words.js lib/words.js lib/decoder.js | node_modules
+	mkdir -p build/words
+	node tools/words.js build/data/sentences.jsonl $@
+
+export: build/venv-train.build
+	mkdir -p build/model
+	$(TRAIN_PYTHON) -m picohear_train.export $(TRAIN_DIR)/run/best.pt build/model/picohear.safetensors --bits $(EXPORT_BITS)
 
 
 # make clean keeps the data (build/data - hours of speech); make superclean removes it, and the downloads, too
