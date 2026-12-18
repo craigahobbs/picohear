@@ -20,7 +20,7 @@ import torch.nn.functional as functional
 from .augment import augment, warp_banks
 from .data import CLASSES, batches, load_clips, padded_length
 from .features import filterbank, log_mel, smoothing
-from .model import Hearer, output_frames
+from .model import Hearer, output_frames, plain_state, quantize_weights
 
 
 # A batch's audio (batch x samples, float - padded) and lengths on the device
@@ -96,6 +96,8 @@ def main():
     parser.add_argument('--people', help="people's speech (tools/people.js's manifest) - its train split trained on, its dev split choosing the best epoch")
     parser.add_argument('--synthetic', type=int, default=1, help='train on the synthetic speech (0: people only)')
     parser.add_argument('--resume', action='store_true', help="go on from the run's last epoch (its last.pt)")
+    parser.add_argument('--init', help="start from a trained model's weights (a best.pt - its channels, too)")
+    parser.add_argument('--bits', type=int, help='train the weights quantized to this many bits (export.py --bits)')
     args = parser.parse_args()
     os.makedirs(args.run, exist_ok=True)
     device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
@@ -119,7 +121,14 @@ def main():
     print(f'{len(train)} training clips ({hours:.1f} h), loaded in {time.time() - started:.0f} s', flush=True)
 
     # The model and optimizer - AdamW, a linear warmup over the first epoch, then a cosine decay to 1%
+    initial = torch.load(args.init, map_location='cpu') if args.init else None
+    if initial is not None:
+        args.channels = initial['channels']
     model = Hearer(CLASSES, channels=args.channels, dropout=args.dropout).to(device)
+    if initial is not None:
+        model.load_state_dict(initial['model'])
+    if args.bits:
+        quantize_weights(model, args.bits)
     parameters = sum(parameter.numel() for parameter in model.parameters())
     print(f'{parameters:,} parameters', flush=True)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.rate, weight_decay=0.01)
@@ -176,7 +185,7 @@ def main():
               f' ({entry["seconds"]:.0f} s)', flush=True)
         if best is None or rates[select] < best:
             best = rates[select]
-            torch.save({'model': model.state_dict(), 'channels': args.channels, 'cepstra': args.cepstra, 'epoch': epoch}, os.path.join(args.run, 'best.pt'))
+            torch.save({'model': plain_state(model), 'channels': args.channels, 'cepstra': args.cepstra, 'epoch': epoch}, os.path.join(args.run, 'best.pt'))
         torch.save({
             'model': model.state_dict(), 'optimizer': optimizer.state_dict(), 'scheduler': scheduler.state_dict(), 'epoch': epoch,
             'best': best, 'generator': generator.get_state(), 'cpu_rng': torch.get_rng_state(),

@@ -68,16 +68,24 @@ function smallNetwork() {
 }
 
 
-// The small network, its weights quantized to 3 bits - each 1 the integer 2 (stored 5) times the scale 0.5
+// The small network, its weights quantized to 4 bits - each row's groups of 32 scaled 1, 0.5, 0.25, 1, ... (each 1 the
+// integer 1, 2, or 4, stored plus 7)
 function quantizedNetwork() {
     const tensors = {...BIASES};
-    for (const [name, [, values]] of Object.entries(WEIGHTS)) {
-        const packed = pack(values.map((value) => 2 * value + 3), 3);
+    for (const [name, [shape, values]] of Object.entries(WEIGHTS)) {
+        const width = values.length / shape[0];
+        const rowGroups = Math.ceil(width / 32);
+        const scales = Array.from({'length': shape[0] * rowGroups}, (_, group) => [1, 0.5, 0.25][group % 3]);
+        const integers = values.map((value, ix) => {
+            const group = Math.floor(ix / width) * rowGroups + Math.floor((ix % width) / 32);
+            return value / scales[group] + 7;
+        });
+        const packed = pack(integers, 4);
         tensors[name] = [[packed.length], packed, 'U8'];
-        tensors[`${name}.scales`] = [[Math.ceil(values.length / 32)], new Array(Math.ceil(values.length / 32)).fill(0.5), 'F16'];
+        tensors[`${name}.scales`] = [[scales.length], scales, 'F16'];
     }
     const shapes = Object.fromEntries(Object.entries(WEIGHTS).map(([name, [shape]]) => [name, shape]));
-    return safetensors(tensors, {'channels': '2', 'dilations': '[2]', 'bits': '3', 'shapes': JSON.stringify(shapes)});
+    return safetensors(tensors, {'channels': '2', 'dilations': '[2]', 'bits': '4', 'shapes': JSON.stringify(shapes)});
 }
 
 

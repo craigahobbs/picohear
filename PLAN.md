@@ -74,6 +74,21 @@ and wordings outside the patterns.
 
 Post-training quantization (R at epoch 3, people-dev): 8 bits 28.9% (free), 5 bits 29.7%, 4 bits 31.1%, 3 bits 38.1%.
 
+The quantized export (export.py --bits; each output channel's groups of 32, a float16 scale each, fitted), as the
+package hears (tools/hear.js) - run W, people-dev word error (beam 64, lm 0.8, bonus 2):
+
+| Bits | Size | Word error |
+| --- | --- | --- |
+| 32 (float) | 7.27 MB | 53.3% |
+| 8 | 1.95 MB | 53.3% |
+| 5 | 1.27 MB | 53.6% |
+| 4 | 1.04 MB (0.92 MB brotli) | 54.3% |
+| 3 | 0.81 MB | 64.3% |
+
+Quantization-aware fine-tuning (train.py --init <best.pt> --bits 4): the weights' forward values quantized as the export
+stores them, their gradients straight through - its 4-bit export matches its float network to 1e-3. Next: fine-tune R
+and RW, and measure.
+
 
 ## Now: people's speech
 

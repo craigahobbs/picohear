@@ -7,6 +7,7 @@
 
 import torch
 from torch import nn
+from torch.nn.utils import parametrize
 
 from .features import BANDS
 
@@ -65,3 +66,47 @@ class Hearer(nn.Module):
 # The output frames of input frames
 def output_frames(counts):
     return torch.div(counts + 1, 2, rounding_mode='floor')
+
+
+# Quantization-aware training: a weight's forward value is its quantized value - each row's (output channel's) groups of
+# GROUP weights scaled by their largest (a float16 scale), as export.py stores them - and its gradient passes straight
+# through to the float weight
+GROUP = 32
+
+
+class Quantized(nn.Module):
+
+    def __init__(self, bits):
+        super().__init__()
+        self.top = 2 ** (bits - 1) - 1
+
+    def forward(self, weight):
+        rows = weight.reshape(weight.shape[0], -1)
+        width = -(-rows.shape[1] // GROUP) * GROUP
+        groups = nn.functional.pad(rows, (0, width - rows.shape[1])).reshape(-1, GROUP)
+        scales = (groups.detach().abs().amax(dim=1, keepdim=True) / self.top).half().float()
+        scales = torch.where(scales == 0, torch.ones_like(scales), scales)
+        quantized = torch.clamp(torch.round(groups / scales), -self.top, self.top) * scales
+        values = (groups + (quantized - groups).detach()).reshape(rows.shape[0], width)[:, :rows.shape[1]]
+        return values.reshape(weight.shape)
+
+
+# The network's convolutions (their weights - the ones export.py quantizes)
+def convolutions(model):
+    return [model.input, *[layer for block in model.blocks for layer in (block.depthwise, block.pointwise)], model.output]
+
+
+# Train a network's weights quantized
+def quantize_weights(model, bits):
+    for layer in convolutions(model):
+        parametrize.register_parametrization(layer, 'weight', Quantized(bits))
+
+
+# A network's state, its quantized weights as their quantized values (a plain Hearer's state)
+def plain_state(model):
+    state = model.state_dict()
+    for name, layer in model.named_modules():
+        if parametrize.is_parametrized(layer, 'weight'):
+            del state[f'{name}.parametrizations.weight.original']
+            state[f'{name}.weight'] = layer.weight.detach().clone()
+    return state

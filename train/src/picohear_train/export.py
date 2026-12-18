@@ -6,8 +6,9 @@
 # shape. With --check, also a parity file: a clip's log-mel frames and phone log-probabilities as PyTorch computes them
 # (unquantized), for lib/model.js's test.
 #
-# The weights are float32, or with --bits, quantized: each group of 32 (in order) is a float16 scale and a signed
-# integer per weight (from -(2^(bits-1) - 1) to 2^(bits-1) - 1) - the weight is their product. A quantized weight is two
+# The weights are float32, or with --bits, quantized: each output channel's weights (a row - the first dimension), in
+# groups of 32 (the last may be short), are a float16 scale per group and a signed integer per weight (from
+# -(2^(bits-1) - 1) to 2^(bits-1) - 1) - the weight is their product. A quantized weight is two
 # tensors, <name> (U8 - the integers plus 2^(bits-1) - 1, packed: integer i is bits i * bits to (i + 1) * bits, least
 # significant first) and <name>.scales (F16); the metadata has the bits and the weights' shapes (JSON). The biases stay
 # float32. Each group's scale is the one, of its largest weight over 2^(bits-1) - 1 times 0.5 to 1, that best fits it
@@ -50,15 +51,17 @@ def tensors(model):
     return {name: tensor.detach().cpu().numpy().astype(numpy.float32) for name, tensor in out.items()}
 
 
-# A weight's quantized integers (from 0 to 2^bits - 2) and float16 scales - groups of GROUP weights, in order (the last
-# group may be short)
+# A weight's quantized integers (from 0 to 2^bits - 2) and float16 scales - each row's groups of GROUP weights (the last
+# may be short; model.py's Quantized is the same)
 GROUP = 32
 
 
 def quantize(array, bits):
     top = 2 ** (bits - 1) - 1
-    groups = numpy.zeros(-(-array.size // GROUP) * GROUP)
-    groups[:array.size] = array.reshape(-1)
+    rows = array.reshape(array.shape[0], -1)
+    width = -(-rows.shape[1] // GROUP) * GROUP
+    groups = numpy.zeros((rows.shape[0], width))
+    groups[:, :rows.shape[1]] = rows
     groups = groups.reshape(-1, GROUP)
     largest = numpy.abs(groups).max(axis=1, keepdims=True) / top
     best_error = numpy.full((len(groups), 1), numpy.inf)
@@ -72,7 +75,7 @@ def quantize(array, bits):
         best_error = numpy.where(better, error, best_error)
         best_scales = numpy.where(better, scales, best_scales)
     integers = numpy.clip(numpy.round(groups / best_scales.astype(numpy.float64)), -top, top)
-    return (integers + top).astype(numpy.int64).reshape(-1)[:array.size], best_scales.reshape(-1)
+    return (integers + top).astype(numpy.int64).reshape(rows.shape[0], width)[:, :rows.shape[1]].reshape(-1), best_scales.reshape(-1)
 
 
 # Integers of bits each, packed into bytes (least significant bit first)
