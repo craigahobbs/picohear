@@ -71,19 +71,12 @@ Post-training quantization (R at epoch 3, people-dev): 8 bits 28.9% (free), 5 bi
 
 ## Now: people's speech
 
-Paused 2026-12-18 for a restart. Runs R and RW were stopped part way (their best.pt kept, not resumable - train.py
-saves no optimizer state):
+Runs R (run A's network, people only) and RW (512 channels, people and the generated speech) - restarted from scratch
+after a pause (they had reached people 21.5% at epoch 8 and 22.7% at epoch 3). Training now resumes: each epoch saves
+last.pt (the model, optimizer, schedule, best, random generators), and --resume goes on from it.
 
-- R (run A's network, people only): epoch 8 of 20 - people 21.5% (test-clean and dev-clean both)
-- RW (512 channels, people and the generated speech): epoch 3 of 20 - people 22.7%, macOS 26.6%
-
-To resume: rerun them from the start (R about 1 h alone, RW about 2.5 h - `make train` is RW's configuration with
-TRAIN_DIR and TRAIN_ARGS='--epochs 20 --channels 512'); then tune the decoder on people-dev, the word error rate on
-test-human, the commands (tools/commands.js); then the page context's phrases, every number, and a compact words file.
-
-Run R: run A's network trained on people (LibriSpeech's train-clean-100) - against run A's 35.4% on people. Then people
-and the generated speech together, the wider network, and a test of the real use - people saying commands into a
-laptop's microphone (test-clean is read audiobooks, like the training's people).
+Then: tune the decoder on people-dev, the word error rate on test-human, the commands (tools/commands.js); the page
+context's phrases, every number, and a compact words file.
 
 ## The pilot (done)
 

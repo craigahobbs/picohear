@@ -95,6 +95,7 @@ def main():
     parser.add_argument('--cepstra', type=int, default=0, help='keep this many cepstral coefficients (0: no smoothing)')
     parser.add_argument('--people', help="people's speech (tools/people.js's manifest) - its train split trained on, its dev split choosing the best epoch")
     parser.add_argument('--synthetic', type=int, default=1, help='train on the synthetic speech (0: people only)')
+    parser.add_argument('--resume', action='store_true', help="go on from the run's last epoch (its last.pt)")
     args = parser.parse_args()
     os.makedirs(args.run, exist_ok=True)
     device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
@@ -130,10 +131,26 @@ def main():
     bank = filterbank().to(device)
     smooth = smoothing(args.cepstra).to(device) if args.cepstra else None
 
-    # The epochs
+    # The epochs - resumed from the last one's state (its model, optimizer, schedule, best, and random generators)
     best = None
+    first = 1
     log_path = os.path.join(args.run, 'log.jsonl')
-    for epoch in range(1, args.epochs + 1):
+    last_path = os.path.join(args.run, 'last.pt')
+    if args.resume:
+        last = torch.load(last_path, map_location='cpu', weights_only=False)
+        model.load_state_dict(last['model'])
+        optimizer.load_state_dict(last['optimizer'])
+        scheduler.load_state_dict(last['scheduler'])
+        generator.set_state(last['generator'])
+        torch.set_rng_state(last['cpu_rng'])
+        if device.type == 'mps':
+            torch.mps.set_rng_state(last['mps_rng'])
+        best = last['best']
+        first = last['epoch'] + 1
+        print(f'resumed after epoch {last["epoch"]}', flush=True)
+    elif os.path.exists(log_path):
+        raise FileExistsError(f'{log_path} exists - a new run needs a new directory (or --resume)')
+    for epoch in range(first, args.epochs + 1):
         started = time.time()
         losses = []
         for indexes in batches(train, 300, 96, epoch):
@@ -160,6 +177,12 @@ def main():
         if best is None or rates[select] < best:
             best = rates[select]
             torch.save({'model': model.state_dict(), 'channels': args.channels, 'cepstra': args.cepstra, 'epoch': epoch}, os.path.join(args.run, 'best.pt'))
+        torch.save({
+            'model': model.state_dict(), 'optimizer': optimizer.state_dict(), 'scheduler': scheduler.state_dict(), 'epoch': epoch,
+            'best': best, 'generator': generator.get_state(), 'cpu_rng': torch.get_rng_state(),
+            'mps_rng': torch.mps.get_rng_state() if device.type == 'mps' else None
+        }, f'{last_path}.tmp')
+        os.replace(f'{last_path}.tmp', last_path)
 
 
 if __name__ == '__main__':
