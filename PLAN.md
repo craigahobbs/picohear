@@ -21,6 +21,7 @@ epoch); macOS is eight macOS voices (another TTS family); people is LibriSpeech'
 | A | 517K: log-mel, 6 blocks of 256 | 20 h: Phonon 35 voices, PicoVox 12 | 23.3% | 44.4% | 41.9% | 35.4% |
 | B | A, the frames' first 20 cepstra (no pitch harmonics) | A's | 23.1% | 42.0% | 40.9% | 35.6% |
 | D | A, dropout 0.1 | A's | 24.2% | 41.6% | 41.3% | 34.9% |
+| W | 1.8M: A, 512 channels | A's | 18.1% | 41.1% | 39.8% | 31.4% |
 
 Run A (2026-12-18, 30 epochs, 17 min): deletions are most of the errors on unheard voices (the network says blank when
 unsure) - 21 to 33% of the phones of the macOS voices, against 6 to 11% on the held-out Phonon voices. Not speaking rate
@@ -31,12 +32,15 @@ deletions (people: 35.4% at 0, 34.9% at 0.5, worse after) - the network doesn't 
 Runs B and D: neither the front end's pitch harmonics nor regularization is what keeps the network from hearing people
 (both within half a point). Not kept - the speech is the next question.
 
+Run W: capacity helps everywhere (people 35.4% to 31.4%), but the gap from the heard voices (val 11.9%) to people stays.
+
 Word error rate (lib/decoder.js, tools/wer.js - the words and a bigram language model from the corpus's training
 sentences, tools/words.js; its weight 0.8 and word bonus 2, tuned on val-voice; beam 64):
 
 | Run | val-voice | people | macOS commands |
 | --- | --- | --- | --- |
 | A | 32.3% | 59.7% (4.6% of the words not in the word list) | 75.6% (8.1% not in the word list) |
+| W | 25.7% | 53.7% | |
 
 The beam matters (val-voice: 16 - 37.7%, 64 - 32.3%, 128 - 31.6%): the language model scores a word only at its end.
 
