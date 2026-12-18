@@ -2,21 +2,23 @@
 // https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
 // The training speech: the corpus's sentences (tools/corpus.js) spoken by Phonon (a local TTS model, through Ollama's
-// speech endpoint) and by PicoVox, as 16 kHz mono WAV files - each clip a different sentence. Two of Phonon's voices
-// are held out, for validation on voices the training never hears. Resumable: a clip already spoken is kept.
+// speech endpoint), by PicoVox, and by macOS's voices (say - not the test set's), as 16 kHz mono WAV files - each clip a
+// different sentence. Two of Phonon's voices are held out, for validation on voices the training never hears.
+// Resumable: a clip already spoken is kept.
 //
 //     node tools/speech.js <sentences.jsonl> <out directory> [--phonon=<clips a voice>] [--picovox=<clips a voice>]
-//         [--fragments=<clips a voice>]
+//         [--fragments=<clips a voice>] [--macos=<clips a voice>]
 //
 // Fragments are short utterances - one to four words of a training sentence, as a command is short.
 //
 // The manifest, <out directory>/clips.jsonl - each line {"path", "id", "engine", "voice", "style", "split", "seconds",
 // "text", "phones"}: split is "train", "val" (held-out sentences, heard voices), or "val-voice" (held-out voices)
 
-import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 import {availableParallelism} from 'node:os';
+import {execFile} from 'node:child_process';
 import process from 'node:process';
 import {synthesize} from 'picovox';
 
@@ -32,6 +34,14 @@ const PHONON_VOICES = [
 const HELD_OUT_VOICES = new Set(['Bryony', 'Teddy']);
 const PICOVOX_VOICES = ['male', 'female', 'sarah', 'helen', 'amy', 'kate', 'grace', 'james', 'robert', 'michael', 'david', 'thomas'];
 const PICOVOX_STYLES = ['neutral', 'neutral', 'neutral', 'dialogue', 'exclaim', 'soft', 'happy', 'sad', 'angry', 'fearful', 'disgusted', 'shouting', 'whisper'];
+// macOS's English voices - its other engines' (Eloquence's and MacinTalk's, and two more of the Indian voices) - none
+// of them, nor another locale of one, in the test set (tools/testset.js); not the novelty voices (singing, effects)
+const MACOS_VOICES = [
+    'Eddy (English (UK))', 'Eddy (English (US))', 'Flo (English (UK))', 'Flo (English (US))', 'Grandpa (English (UK))',
+    'Grandpa (English (US))', 'Rocko (English (UK))', 'Rocko (English (US))', 'Sandy (English (UK))', 'Sandy (English (US))',
+    'Shelley (English (UK))', 'Shelley (English (US))', 'Rishi (English (India))', 'Tara (English (India))', 'Albert',
+    'Fred', 'Junior', 'Kathy', 'Ralph'
+];
 const SAMPLE_RATE = 16000;
 
 
@@ -126,6 +136,23 @@ async function phononSpeech(clip) {
 }
 
 
+// Speak a clip with a macOS voice (say - 60 s timeout, 3 tries: say can hang) - its 16 kHz samples
+async function macosSpeech(clip) {
+    for (let attempt = 1; ; attempt += 1) {
+        try {
+            await new Promise((resolve, reject) => {
+                execFile('say', ['-v', clip.voice, '-o', `${clip.file}.tmp.wav`, '--data-format=LEI16@16000', clip.speak], {'timeout': 60000}, (error) => (error ? reject(error) : resolve()));
+            });
+            return wavSamples(readFileSync(`${clip.file}.tmp.wav`)).samples;
+        } catch (error) {
+            if (attempt === 3) {
+                throw error;
+            }
+        }
+    }
+}
+
+
 // A worker thread: speak PicoVox clips, and post each one's duration
 if (!isMainThread) {
     for (const clip of workerData.clips) {
@@ -140,6 +167,7 @@ if (!isMainThread) {
     const phononCount = option('phonon', 400);
     const picovoxCount = option('picovox', 300);
     const fragmentCount = option('fragments', 0);
+    const macosCount = option('macos', 0);
 
     // The sentences, in a fixed shuffled order (by id); 2% are held out (val) - a clip's sentence is its own
     const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line)).sort((first, second) => (first.id < second.id ? -1 : 1));
@@ -151,7 +179,7 @@ if (!isMainThread) {
     const addClip = (engine, voice, style, rate, split) => {
         const sentence = split === 'train' ? training[trainNext++ % training.length] : heldOut[valNext++ % heldOut.length];
         const speak = `${sentence.text.charAt(0).toUpperCase()}${sentence.text.slice(1)}.`;
-        const name = engine === 'phonon' ? voice.replace(/[^A-Za-z]+/g, '-') : `${voice}-${style}`;
+        const name = engine === 'picovox' ? `${voice}-${style}` : voice.replace(/[^A-Za-z]+/g, '-');
         clips.push({
             'path': `${engine}/${name}/${sentence.id}.wav`, 'id': sentence.id, engine, voice, style, rate, split, speak,
             'text': sentence.text, 'phones': sentence.phones
@@ -180,7 +208,7 @@ if (!isMainThread) {
         const start = Math.floor(rng() * (words.length - count + 1));
         const text = words.slice(start, start + count).join(' ');
         const id = createHash('sha256').update(text).digest('hex').slice(0, 16);
-        const name = engine === 'phonon' ? voice.replace(/[^A-Za-z]+/g, '-') : `${voice}-${style}`;
+        const name = engine === 'picovox' ? `${voice}-${style}` : voice.replace(/[^A-Za-z]+/g, '-');
         if (fragmentPaths.has(`${engine}/${name}/f-${id}.wav`)) {
             return;
         }
@@ -199,6 +227,18 @@ if (!isMainThread) {
             addFragment('picovox', voice, PICOVOX_STYLES[Math.floor(rng() * PICOVOX_STYLES.length)], 0.8 + 0.5 * rng(), ix % 20 === 19 ? 'val' : 'train');
         }
     }
+
+    // macOS's voices - after the others, so adding them changes no other clip's sentence
+    for (const voice of MACOS_VOICES) {
+        for (let ix = 0; ix < macosCount; ix += 1) {
+            addClip('macos', voice, null, 1, ix % 20 === 19 ? 'val' : 'train');
+        }
+    }
+    for (let ix = 0; ix < (macosCount > 0 ? fragmentCount : 0); ix += 1) {
+        for (const voice of MACOS_VOICES) {
+            addFragment('macos', voice, null, 1, ix % 20 === 19 ? 'val' : 'train');
+        }
+    }
     for (const clip of clips) {
         clip.file = `${outDir}/${clip.path}`;
         mkdirSync(clip.file.slice(0, clip.file.lastIndexOf('/')), {'recursive': true});
@@ -206,7 +246,7 @@ if (!isMainThread) {
     const missing = clips.filter((clip) => !existsSync(clip.file));
     console.log(`${clips.length} clips, ${missing.length} to speak`);
 
-    // PicoVox in worker threads, Phonon two requests at a time, at once
+    // PicoVox in worker threads, Phonon two requests at a time, and macOS eight, at once
     const seconds = new Map();
     const started = performance.now();
     let done = 0;
@@ -225,14 +265,23 @@ if (!isMainThread) {
         worker.on('exit', resolve);
     })));
     const phononQueue = missing.filter((clip) => clip.engine === 'phonon');
-    await Promise.all(Array.from({'length': 2}, async () => {
+    const phononDone = Promise.all(Array.from({'length': 2}, async () => {
         while (phononQueue.length > 0) {
             const clip = phononQueue.shift();
             writeFileSync(clip.file, wavBytes(await phononSpeech(clip), SAMPLE_RATE));
             progress();
         }
     }));
-    await picovoxDone;
+    const macosQueue = missing.filter((clip) => clip.engine === 'macos');
+    const macosDone = Promise.all(Array.from({'length': 8}, async () => {
+        while (macosQueue.length > 0) {
+            const clip = macosQueue.shift();
+            writeFileSync(clip.file, wavBytes(await macosSpeech(clip), SAMPLE_RATE));
+            rmSync(`${clip.file}.tmp.wav`);
+            progress();
+        }
+    }));
+    await Promise.all([picovoxDone, phononDone, macosDone]);
 
     // The manifest - each clip's duration from its file
     const lines = clips.map((clip) => {

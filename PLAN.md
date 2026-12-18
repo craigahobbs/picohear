@@ -25,6 +25,15 @@ unsure) - 21 to 33% of the phones of the macOS voices, against 6 to 11% on the h
 (the macOS voices are within the training's). The likely cause: the training's voices are one family - PicoVox's are
 distilled from Phonon's. Real people are closer to it than macOS's voices are.
 
+Word error rate (lib/decoder.js, tools/wer.js - the words and a bigram language model from the corpus's training
+sentences, tools/words.js; its weight 0.8 and word bonus 2, tuned on val-voice; beam 64):
+
+| Run | val-voice | people | macOS commands |
+| --- | --- | --- | --- |
+| A | 32.3% | 59.7% (4.6% of the words not in the word list) | 75.6% (8.1% not in the word list) |
+
+The beam matters (val-voice: 16 - 37.7%, 64 - 32.3%, 128 - 31.6%): the language model scores a word only at its end.
+
 
 ## Now: the pilot
 

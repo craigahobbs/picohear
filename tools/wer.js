@@ -1,0 +1,65 @@
+// Licensed under the MIT License
+// https://github.com/craigahobbs/picohear/blob/main/LICENSE
+
+// The word error rate of the decoder on a model's saved phone log-probabilities (python -m picohear_train.outputs)
+//
+//     node tools/wer.js <words.json> <outputs prefix> [--beam=16] [--lm-weight=1] [--word-bonus=0] [--limit=<clips>]
+//         [--examples=<count>]
+
+import {Decoder} from '../lib/decoder.js';
+import process from 'node:process';
+import {readFileSync} from 'node:fs';
+
+
+// Edit distance between two sequences
+function editDistance(first, second) {
+    let previous = Array.from({'length': second.length + 1}, (_, ix) => ix);
+    for (let ix = 1; ix <= first.length; ix += 1) {
+        const current = [ix];
+        for (let jx = 1; jx <= second.length; jx += 1) {
+            current.push(Math.min(previous[jx] + 1, current[jx - 1] + 1, previous[jx - 1] + (first[ix - 1] === second[jx - 1] ? 0 : 1)));
+        }
+        previous = current;
+    }
+    return previous[second.length];
+}
+
+
+// Main
+const args = process.argv.slice(2);
+const option = (name, fallback) => Number(args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
+const [wordsPath, outputs] = args.filter((arg) => !arg.startsWith('--'));
+const decoder = new Decoder(JSON.parse(readFileSync(wordsPath, 'utf8')));
+const index = JSON.parse(readFileSync(`${outputs}.json`, 'utf8'));
+const bytes = readFileSync(`${outputs}.bin`);
+const all = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
+const options = {'beam': option('beam', 16), 'lmWeight': option('lm-weight', 1), 'wordBonus': option('word-bonus', 0)};
+const limit = option('limit', index.length);
+const known = new Set(decoder.words);
+let errors = 0;
+let total = 0;
+let unknown = 0;
+let offset = 0;
+const examples = [];
+const started = performance.now();
+for (const [ix, clip] of index.entries()) {
+    const logProbs = all.subarray(offset, offset + clip.frames * 40);
+    offset += clip.frames * 40;
+    if (ix % Math.max(1, Math.floor(index.length / limit)) !== 0) {
+        continue;
+    }
+    const reference = clip.text.split(' ');
+    const words = decoder.decode(logProbs, options);
+    const clipErrors = editDistance(words, reference);
+    errors += clipErrors;
+    total += reference.length;
+    unknown += reference.filter((word) => !known.has(word)).length;
+    if (examples.length < option('examples', 0)) {
+        examples.push(`  ${clipErrors}/${reference.length} ref ${clip.text}\n       hyp ${words.join(' ')}`);
+    }
+}
+console.log(`WER ${(100 * errors / total).toFixed(1)}% (${total} words, ${(100 * unknown / total).toFixed(1)}% not in the word list) ` +
+    `beam ${options.beam}, lm-weight ${options.lmWeight}, word-bonus ${options.wordBonus} - ${((performance.now() - started) / 1000).toFixed(0)} s`);
+if (examples.length > 0) {
+    console.log(examples.join('\n'));
+}

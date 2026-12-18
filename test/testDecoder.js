@@ -1,0 +1,86 @@
+// Licensed under the MIT License
+// https://github.com/craigahobbs/picohear/blob/main/LICENSE
+
+import {Decoder, PHONES} from '../lib/decoder.js';
+import {strict as assert} from 'node:assert';
+import test from 'node:test';
+
+
+// A small word list: "a", "cat", "at", "two" and "too" (homophones), and "tutor" (T UW T ER - "two" is its start)
+const WORDS = {
+    'words': ['a', 'cat', 'at', 'two', 'too', 'tutor'],
+    'phones': ['AH', 'K AE T', 'AE T', 'T UW', 'T UW', 'T UW T ER'],
+    'unigrams': [-1, -2, -2, -3, -3, -4, -1],
+    'backoffs': {'6': -0.5, '0': -0.5},
+    'bigrams': {'6': [[0, -0.2]], '0': [[3, -0.1], [1, -0.3]]}
+};
+
+
+// Frames that say phones ('-' is a blank) - each frame's phone 90% likely
+function frames(...phones) {
+    const out = new Float32Array(phones.length * 40).fill(Math.log(0.1 / 39));
+    for (const [ix, phone] of phones.entries()) {
+        out[ix * 40 + (phone === '-' ? 0 : PHONES.indexOf(phone) + 1)] = Math.log(0.9);
+    }
+    return out;
+}
+
+
+test('Decoder, a word', () => {
+    const decoder = new Decoder(WORDS);
+    assert.deepEqual(decoder.decode(frames('-', 'K', 'K', 'AE', '-', 'T', '-')), ['cat']);
+});
+
+
+test('Decoder, words', () => {
+    const decoder = new Decoder(WORDS);
+    assert.deepEqual(decoder.decode(frames('AH', '-', 'K', 'AE', 'T', '-', 'AE', 'T')), ['a', 'cat', 'at']);
+});
+
+
+test('Decoder, homophones - the language model chooses', () => {
+    const decoder = new Decoder(WORDS);
+    assert.deepEqual(decoder.decode(frames('AH', '-', 'T', 'UW', '-')), ['a', 'two']);
+    assert.deepEqual(decoder.decode(frames('T', 'UW', '-')), ['two']);
+});
+
+
+test('Decoder, a word that begins another', () => {
+    const decoder = new Decoder(WORDS);
+    assert.deepEqual(decoder.decode(frames('T', 'UW', 'T', 'ER')), ['tutor']);
+    assert.deepEqual(decoder.decode(frames('T', 'UW', '-', 'T', 'UW')), ['two', 'two']);
+});
+
+
+test('Decoder, a repeated phone is one phone without a blank between', () => {
+    const decoder = new Decoder(WORDS);
+    assert.deepEqual(decoder.decode(frames('AH', 'AH', 'AH')), ['a']);
+    assert.deepEqual(decoder.decode(frames('AH', '-', 'AH')), ['a', 'a']);
+});
+
+
+test('Decoder, nothing said', () => {
+    const decoder = new Decoder(WORDS);
+    assert.deepEqual(decoder.decode(frames('-', '-', '-')), []);
+    assert.deepEqual(decoder.decode(new Float32Array(0)), []);
+});
+
+
+test('Decoder, an unfinished word is no word', () => {
+    const decoder = new Decoder(WORDS);
+    assert.deepEqual(decoder.decode(frames('K', 'AE'), {'beam': 1}), []);
+});
+
+
+test('Decoder, options', () => {
+    const decoder = new Decoder(WORDS);
+    assert.deepEqual(decoder.decode(frames('K', 'AE', 'T'), {'beam': 4, 'lmWeight': 0.5, 'wordBonus': 1, 'threshold': -5}), ['cat']);
+});
+
+
+test('Decoder.languageModel', () => {
+    const decoder = new Decoder(WORDS);
+    assert.equal(decoder.languageModel(6, 0), -0.2);
+    assert.equal(decoder.languageModel(6, 1), -0.5 - 2);
+    assert.equal(decoder.languageModel(2, 1), -2);
+});
