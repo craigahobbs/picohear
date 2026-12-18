@@ -85,6 +85,22 @@ package hears (tools/hear.js) - run W, people-dev word error (beam 64, lm 0.8, b
 | 4 | 1.04 MB (0.92 MB brotli) | 54.3% |
 | 3 | 0.81 MB | 64.3% |
 
+Run R (run A's network, 256 channels, people only - train-clean-100, 20 epochs): phone error people-dev 17.7%,
+test-human 18.0% (WM, the best generated-speech run: 29.4%, 29.8%); macOS voices 28.3% (it never heard one). Its 4-bit
+fine-tuning (R-q4: --init, --bits 4, 3 epochs at rate 0.0005): people-dev 18.3%. Word error, as the package hears (the
+decoder tuned on people-dev with R's outputs: lm weight 0.7, word bonus 0, beam 64 - the optimum is flat from 0.6 to 0.7
+and bonus 0 to 0.5):
+
+| R export | Size | people-dev | test-human |
+| --- | --- | --- | --- |
+| float | 2.06 MB | 32.1% | 33.0% |
+| 5 bits, post-training | 0.37 MB | 34.8% | |
+| 4 bits, post-training | 0.30 MB | 35.6% | |
+| 4 bits, fine-tuned (R-q4) | 0.30 MB | 31.7% | 32.3% |
+
+The phrases' weight (0.97) was chosen on test-commands - against the rule. testset.js now makes commands-dev (the bank's
+dev phrases spoken by eight macOS training voices) to choose it on.
+
 The corpus: pg84 (Frankenstein) is pinned but no source matches its SHA-256, so corpus.js skips it - the corpus is
 the other books' 51,927 sentences.
 
