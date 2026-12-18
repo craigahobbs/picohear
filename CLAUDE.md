@@ -10,11 +10,15 @@ network hears phones, and words, a language model, and a decoder turn them into 
 working plan - read it before starting work, and keep it current (a result, a start or a stop, or a decision is written
 there when it happens).
 
-The project is in its pilot: the training first (`train/`), the package (`lib/`) once the pilot shows the approach works.
+- `lib/` - the package: `index.js` (`PicoHear`), `features.js`, `model.js`, `words.js`, `decoder.js`, `numbers.js` -
+  tested in `test/` (`npm test`, 100% coverage)
+- `model/` - the package's model: `picohear.safetensors` (the network) and `words.bin` (the words and language model),
+  and its card (`model/README.md`)
 
 - `tools/` - Node tools that make the data, with PicoVox's front end and G2P (the labels' one definition):
-  `corpus.js` (the books' sentences and their phones), `speech.js` (the training speech - Phonon through Ollama, and
-  PicoVox), `testset.js` (the test sets - macOS voices, never trained on)
+  `corpus.js` (the books' sentences and their phones), `speech.js` (the training speech - Phonon through Ollama, PicoVox,
+  macOS voices), `people.js` (LibriSpeech), `testset.js` (the test sets), `words.js` (the word file), `phrases.js` (a
+  site's phrases), and the measurements - `hear.js` (the package's outputs for a set), `wer.js`, `commands.js`
 - `train/` - the training, the Python package `picohear_train` (`train/src/picohear_train/__init__.py` documents each
   module), run in `build/venv-train` (`make build/venv-train.build` - PyTorch and numpy); its data in `train/data/`
 - `build/` - gitignored: the environment, the data (`build/data/`), and the runs
@@ -22,7 +26,9 @@ The project is in its pilot: the training first (`train/`), the package (`lib/`)
 
 ## The pipeline
 
-`make corpus speech people testset` (the data), `make train` (`build/train/run` - log.jsonl and best.pt).
+`make corpus speech people testset` (the data), `make train` (`build/train/run` - log.jsonl, best.pt, and last.pt for
+`--resume`), `make quantize` (the 4-bit fine-tuning, `build/train/quantized`), `make export` and `make words` (the
+package's model, `model/`).
 
 ## Conventions
 

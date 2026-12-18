@@ -21,7 +21,8 @@
         "./lib/*": "./lib/*"
     },
     "files": [
-        "lib/**/*"
+        "lib/**/*",
+        "model/*"
     ],
     "devDependencies": {
         "picovox": "~2.0"

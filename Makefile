@@ -4,14 +4,15 @@
 
 .PHONY: help
 help:
-	@echo 'usage: make [corpus|speech|people|testset|train|words|export|clean|superclean]'
+	@echo 'usage: make [corpus|speech|people|testset|train|quantize|export|words|clean|superclean]'
 	@echo '  corpus   - the pinned books'"'"' sentences and their phones (build/data/sentences.jsonl)'
 	@echo '  speech   - the generated training speech: Phonon (Ollama), PicoVox, and macOS voices (build/data/speech/)'
 	@echo '  people   - people'"'"'s training speech: LibriSpeech train-clean-100 and dev-clean (build/data/people/ - macOS)'
 	@echo '  testset  - the test sets: macOS voices and people (LibriSpeech), never trained on (build/data/test/ - macOS)'
 	@echo '  train    - train the phone network (build/train/run)'
-	@echo '  words    - the words and language model (build/words/words.bin)'
-	@echo '  export   - the trained network, quantized (build/model/picohear.safetensors - EXPORT_BITS, default 4)'
+	@echo '  quantize - fine-tune it with its weights quantized (build/train/quantized - BITS, default 4)'
+	@echo '  export   - the quantized network, for the package (model/picohear.safetensors)'
+	@echo '  words    - the words and language model, for the package (model/words.bin)'
 
 
 node_modules: package.json
@@ -50,7 +51,8 @@ testset: build/data/sentences.jsonl node_modules
 
 # The training
 TRAIN_DIR ?= build/train
-TRAIN_ARGS ?=
+TRAIN_ARGS ?= --epochs 20 --channels 512
+BITS ?= 4
 TRAIN_PYTHON := env PYTHONPATH=$(CURDIR)/train/src build/venv-train/bin/python -B
 
 .PHONY: train
@@ -58,19 +60,20 @@ train: build/venv-train.build
 	$(TRAIN_PYTHON) -m picohear_train.train build/data/speech/clips.jsonl build/data/test/clips.jsonl $(TRAIN_DIR)/run \
 		--people build/data/people/clips.jsonl $(TRAIN_ARGS)
 
+.PHONY: quantize
+quantize: build/venv-train.build
+	$(TRAIN_PYTHON) -m picohear_train.train build/data/speech/clips.jsonl build/data/test/clips.jsonl $(TRAIN_DIR)/quantized \
+		--people build/data/people/clips.jsonl --init $(TRAIN_DIR)/run/best.pt --bits $(BITS) --epochs 3 --rate 0.0005
 
-# The words and language model, and the exported network
-EXPORT_BITS ?= 4
 
-.PHONY: words export
-words: build/words/words.bin
-build/words/words.bin: build/data/sentences.jsonl tools/words.js tools/fillers.js lib/words.js lib/decoder.js | node_modules
-	mkdir -p build/words
-	node tools/words.js build/data/sentences.jsonl $@
-
+# The package's model: the exported network, and the words and language model
+.PHONY: export words
 export: build/venv-train.build
-	mkdir -p build/model
-	$(TRAIN_PYTHON) -m picohear_train.export $(TRAIN_DIR)/run/best.pt build/model/picohear.safetensors --bits $(EXPORT_BITS)
+	$(TRAIN_PYTHON) -m picohear_train.export $(TRAIN_DIR)/quantized/best.pt model/picohear.safetensors --bits $(BITS)
+
+words: model/words.bin
+model/words.bin: build/data/sentences.jsonl tools/words.js tools/fillers.js lib/words.js lib/decoder.js | node_modules
+	node tools/words.js build/data/sentences.jsonl $@
 
 
 # make clean keeps the data (build/data - hours of speech); make superclean removes it, and the downloads, too
