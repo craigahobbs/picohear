@@ -35,14 +35,16 @@ The network hears phones only. Everything known lives in code and plain data:
 
 ## The parts
 
-1. **The front end** (code) - 16 kHz audio to log-mel frames: 25 ms windows every 10 ms, 80 bands from 60 to 7600 Hz,
-   each band's mean removed.
+1. **The front end** (code) - 16 kHz audio to log-mel frames: 32 ms windows every 10 ms (the first at the first
+   sample, no padding), 80 bands from 60 to 7600 Hz, each band's mean over the utterance removed. A whole utterance at
+   a time - the voice detector's, after its speech ends.
 2. **The network** (weights) - log-mel frames to the 39 ARPAbet phones (and CTC's blank) every 20 ms.
 3. **The words** (data) - a word list and each word's phones, from PicoVox's G2P - the one definition of how a word
    sounds, shared with the training labels.
 4. **The language model** (data) - word counts.
 5. **The decoder** (code) - a beam search for the words whose phones best fit the network's, weighted by the language
-   model.
+   model, and optionally favoring a list of expected phrases (a site's commands). Its text is spoken-form words -
+   lowercase, numbers as words.
 
 
 ## The training
@@ -53,9 +55,12 @@ Every training sample is generated - as PicoOCR renders its lines, PicoHear spea
   phones as PicoVox's front end says them (tools/corpus.js)
 - **Voices** - Phonon (a local TTS model through Ollama): its 25 standard British and American voices and 12
   characters; and PicoVox: its 12 voices in its 11 styles, at rates of 0.8 to 1.3 (tools/speech.js)
-- **Variation**, generated on the GPU (train/src/picohear_train/augment.py) - speed 0.85 to 1.15, vocal tract length
-  (the mel bands scaled 0.88 to 1.12), reverb (half: RT60 0.1 to 0.7 s), and noise (half: white or pink, 5 to 40 dB
-  SNR); and SpecAugment's masks
+- **Short utterances** - fragments of one to four words of the training sentences, as commands are short
+- **Variation**, generated on the GPU (train/src/picohear_train/augment.py) - speed 0.85 to 1.15; silence before and
+  after (0 to 0.6 s); another talker underneath (a fifth, 10 to 30 dB down); reverb (half: RT60 0.1 to 0.7 s,
+  direct-to-reverberant ratio -3 to 15 dB); noise (white, pink, or brown - half at 5 to 40 dB SNR, the rest a
+  microphone's floor); a microphone's band (a third low-passed at 3.4 to 7 kHz, a third high-passed at 100 to 300 Hz);
+  vocal tract length (the mel bands scaled 0.88 to 1.12); and SpecAugment's masks (time masks at most 80 ms)
 - **Labels** - the sentence's phones; CTC needs no alignment
 
 ### The measurements

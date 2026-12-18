@@ -35,6 +35,11 @@ The first question: can a small network trained only on synthetic voices hear th
 
 - 2026-12-18 - General speech to text, not command scoring against the audio (the user's decision); training on
   synthetic speech only - Phonon and PicoVox; PyTorch and numpy for the training (train/, its own environment)
+- 2026-12-18 - Whole utterances, not streaming: the network is about 0.5M multiply-adds per 20 ms frame (5 s of speech
+  in about 50 ms of JavaScript), so the per-utterance band means and look-ahead convolutions are free
+- 2026-12-18 - The language model's text is written by a local LLM (everyday modern sentences - generated, like the
+  speech; never a cloud model); the output is spoken-form words (lowercase, numbers as words); the decoder takes an
+  optional list of expected phrases (a site's commands) and favors them
 
 
 ## Dead ends

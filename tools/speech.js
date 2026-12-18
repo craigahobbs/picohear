@@ -170,6 +170,7 @@ if (!isMainThread) {
             addClip('picovox', voice, style, 0.8 + 0.5 * rng(), ix % 20 === 19 ? 'val' : 'train');
         }
     }
+    const fragmentPaths = new Set();
     const addFragment = (engine, voice, style, rate, split) => {
         const sentence = training[trainNext++ % training.length];
         const rng = random(parseInt(sentence.id.slice(0, 8), 16));
@@ -180,6 +181,10 @@ if (!isMainThread) {
         const text = words.slice(start, start + count).join(' ');
         const id = createHash('sha256').update(text).digest('hex').slice(0, 16);
         const name = engine === 'phonon' ? voice.replace(/[^A-Za-z]+/g, '-') : `${voice}-${style}`;
+        if (fragmentPaths.has(`${engine}/${name}/f-${id}.wav`)) {
+            return;
+        }
+        fragmentPaths.add(`${engine}/${name}/f-${id}.wav`);
         clips.push({
             'path': `${engine}/${name}/f-${id}.wav`, id, engine, voice, style, rate, split,
             'speak': `${text.charAt(0).toUpperCase()}${text.slice(1)}.`, text, 'phones': groups.slice(start, start + count).join(' | ')
