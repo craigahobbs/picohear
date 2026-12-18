@@ -141,6 +141,24 @@ commands-dev: found 88.4% -> 91.5%, none acted 0.2% (unchanged), wrong 0.1%; peo
 91.5%, 128 - 91.7% - still 64. Measured once on test-commands: 87.6% found, 0.4% wrong, 0.4% none acted (85% before,
 through voice-commands' validator).
 
+A clip's first phone: the test sets' macOS clips start at their first sample, and the network loses the first phone
+there ("can you" is "AE N Y UW" for all eight commands-dev voices - its K is there with 0.3 s before it). The page has
+the voice detector's 0.3 s lead-in, so the saved outputs (tools/hear.js - no lead-in) understate it a little:
+commands-dev end to end (the package, the bank's phrases) is 91.3% with no lead-in, 92.2% with 0.3 s of quiet noise
+(none acted 7 of 512), 91.5% with 1 s.
+
+The phrases' model, tried end to end (0.3 s lead-in) on commands-dev, and not kept - the counts, without joins, stay:
+
+| Phrases' model | Found | None acted | "can you ..." found |
+| --- | --- | --- | --- |
+| Pair counts (as kept) | 92.2% | 7 of 512 | |
+| Each pair once (each next word equally likely) | 91.6% | 9 | 47 of 64 |
+| Once, and a prefix's last word to each command's first | 90.9% | 9 | 56 of 64 |
+| Once, and those joins, and each command's last word to each suffix's first | 90.9% | 9 | 63 of 64 |
+
+The phrases are the prefixes, the commands, and the suffixes apart, so "can you" before "transfer" isn't expected (heard
+"a new transfer"); joining them finds those, but loses more elsewhere.
+
 The corpus: pg84 (Frankenstein) is pinned but no source matches its SHA-256, so corpus.js skips it - the corpus is
 the other books' 51,927 sentences.
 
