@@ -108,6 +108,23 @@ outputs, people-dev word error (lm 0.7, bonus 0): beam 16 31.0% -> 27.7%, 32 27.
 24.8% -> 24.4%. The weights, rechecked with it, are still flat at lm 0.6 to 0.8 and bonus -0.5 to 0.5. The decoder's
 defaults are now beam 64, lm 0.7, bonus 0.
 
+Run RW (512 channels, people and the generated speech, 127 h, 20 epochs - best epoch 18): phone error people-dev 13.0%,
+test-human 13.4%, macOS voices 16.2% (general) and 19.5% (commands). Its 4-bit fine-tuning (RW-q4, 3 epochs): people-dev
+13.3%. The commands sets now have the bank's "none" phrases, too (not commands - how often one acts), and commands-dev
+chose the phrases' weight again (RW-q4: 0.9 86.7% found, 1.0% none acted; 0.97 88.5%, 1.0%; 0.99 89.1%, 1.8% - the
+site's limit is 1%: 0.97). Every none that acted was "hmm" (heard "hey", "2") - the word list has no filler sounds.
+
+The candidate, measured once on the test sets (the decoder's defaults; tools/hear.js - as the package hears):
+
+| | Size | test-human word error | test-commands found (wrong, none acted) |
+| --- | --- | --- | --- |
+| RW float | 7.27 MB | 25.8% | |
+| RW-q4 | 1.04 MB (0.92 MB brotli) | 26.0% | 83.2% (0.3%, 0.6%); no phrases 41.8% |
+| R-q4 | 0.30 MB | 32.3% | |
+
+With the word file (0.90 MB, 0.49 MB brotli), RW-q4 is about 1.4 MB served - Moonshine (H1) was 20.7 MB. Moonshine's
+text path found about 80% of the same commands.
+
 The corpus: pg84 (Frankenstein) is pinned but no source matches its SHA-256, so corpus.js skips it - the corpus is
 the other books' 51,927 sentences.
 

@@ -5,7 +5,8 @@
 // tools/corpus.js labels the training speech):
 //
 // - general: held-out corpus sentences (the speech's "val" sentences), spoken by eight macOS voices (say - macOS only)
-// - commands: voice-commands' bank dev phrases, from its cache of the same voices' speech (../voice-commands/test/cache)
+// - commands: voice-commands' bank dev phrases (its commands', and its "none" phrases - not commands), from its cache of
+//   the same voices' speech (../voice-commands/test/cache)
 // - commands-dev: the same phrases spoken by eight other macOS voices (training voices - tools/speech.js's macOS voices),
 //   for choosing the decoder's command settings (the phrases' weight) - the test sets choose nothing
 // - human: people - LibriSpeech's test-clean, 40 people reading (CC BY 4.0, https://www.openslr.org/12), its FLAC
@@ -70,7 +71,7 @@ for (const [voiceIndex, voice] of VOICES.entries()) {
 // Commands: the bank's dev phrases, from voice-commands' cache
 const cache = new URL('../../voice-commands/test/cache/', import.meta.url).pathname;
 const bank = JSON.parse(readFileSync(new URL('../../voice-commands/test/bank-dev.json', import.meta.url), 'utf8'));
-const phrases = [...new Set(Object.values(bank.commands).flat().map((phrase) => (typeof phrase === 'string' ? phrase : phrase.phrase)))];
+const phrases = [...new Set([...Object.values(bank.commands).flat(), ...(bank.none ?? [])].map((phrase) => (typeof phrase === 'string' ? phrase : phrase.phrase)))];
 for (const voice of VOICES) {
     for (const phrase of phrases) {
         const source = `${cache}${voice.replace(/[^A-Za-z]+/g, '-')}/${createHash('sha256').update(phrase).digest('hex').slice(0, 16)}.wav`;
