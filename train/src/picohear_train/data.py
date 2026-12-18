@@ -11,6 +11,15 @@ import numpy
 
 
 # The phones (ARPAbet, PicoVox's G2P - no stress); class 0 is CTC's blank
+# A batch's audio is padded to a multiple of PAD samples (about a second) - the GPU compiles each new shape (about 0.1
+# s), so a few shapes, not one a batch
+PAD = 16384
+
+
+def padded_length(samples):
+    return -(-samples // PAD) * PAD
+
+
 PHONES = [
     'AA', 'AE', 'AH', 'AO', 'AW', 'AY', 'B', 'CH', 'D', 'DH', 'EH', 'ER', 'EY', 'F', 'G', 'HH', 'IH', 'IY', 'JH', 'K',
     'L', 'M', 'N', 'NG', 'OW', 'OY', 'P', 'R', 'S', 'SH', 'T', 'TH', 'UH', 'UW', 'V', 'W', 'Y', 'Z', 'ZH'

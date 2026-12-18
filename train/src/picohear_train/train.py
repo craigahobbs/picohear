@@ -18,15 +18,15 @@ import torch
 import torch.nn.functional as functional
 
 from .augment import augment, warp_banks
-from .data import CLASSES, batches, load_clips
+from .data import CLASSES, batches, load_clips, padded_length
 from .features import filterbank, log_mel
 from .model import Hearer, output_frames
 
 
-# A batch's audio (batch x samples, float) and lengths on the device
+# A batch's audio (batch x samples, float - padded) and lengths on the device
 def batch_audio(clips, indexes, device):
     lengths = torch.tensor([len(clips[ix]['audio']) for ix in indexes])
-    audio = torch.zeros(len(indexes), int(lengths.max()))
+    audio = torch.zeros(len(indexes), padded_length(int(lengths.max())))
     for row, ix in enumerate(indexes):
         audio[row, :lengths[row]] = torch.from_numpy(clips[ix]['audio'].astype('float32') / 32768)
     return audio.to(device), lengths.to(device)
