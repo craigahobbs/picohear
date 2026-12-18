@@ -25,5 +25,8 @@
     ],
     "devDependencies": {
         "picovox": "~2.0"
+    },
+    "scripts": {
+        "test": "node --test"
     }
 }

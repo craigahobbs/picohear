@@ -44,7 +44,11 @@ The network hears phones only. Everything known lives in code and plain data:
 4. **The language model** (data) - word counts.
 5. **The decoder** (code) - a beam search for the words whose phones best fit the network's, weighted by the language
    model, and optionally favoring a list of expected phrases (a site's commands). Its text is spoken-form words -
-   lowercase, numbers as words.
+   lowercase, numbers as words, as they're heard.
+6. **The written form** (code, `lib/numbers.js`) - the spoken numbers as digits: "transfer one hundred dollars" is
+   "transfer 100 dollars", "two point five" is "2.5". It inverts PicoVox's `numberWords` - its tests turn every number
+   PicoVox says, to a million, back into its digits. A lone "one" stays a word ("which one", "no one") unless a unit
+   follows it or another number is beside it.
 
 
 ## The training
