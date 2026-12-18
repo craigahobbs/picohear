@@ -125,6 +125,11 @@ The candidate, measured once on the test sets (the decoder's defaults; tools/hea
 With the word file (0.90 MB, 0.49 MB brotli), RW-q4 is about 1.4 MB served - Moonshine (H1) was 20.7 MB. Moonshine's
 text path found about 80% of the same commands.
 
+Fillers (tools/fillers.js: hmm, mm, mhm, huh, uh, um, ah, oh, er): the word list adds those the corpus lacks, and a site's
+phrases include them all - RW-q4 on commands-dev: none acted 1.0% -> 0.2% (every one was "hmm"), commands found 88.7% ->
+88.4%; people-dev word error unchanged (25.4%). A site's phrases now add their words when it loads (lib/words.js's
+addWords) - the word file is the same for every site.
+
 The corpus: pg84 (Frankenstein) is pinned but no source matches its SHA-256, so corpus.js skips it - the corpus is
 the other books' 51,927 sentences.
 

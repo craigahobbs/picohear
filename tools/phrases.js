@@ -4,14 +4,16 @@
 // A site's expected phrases, for the decoder to favor: voice-commands' commands file (../voice-commands - its phrase
 // patterns expanded by its compiler), each phrase in spoken form with its phones (tools/librispeech.js's label - PicoVox
 // speaks the numbers). A number slot ("{amount:1-10000}") is a few numbers in its range; a list slot ("{payee}") each of
-// the list's values (a fixed one, "{payee=Savings}", is unspoken - it marks the value); a gap ("...") ends the phrase there and begins
-// another.
+// the list's values (a fixed one, "{payee=Savings}", is unspoken - it marks the value); a gap ("...") ends the phrase
+// there and begins another. The filler sounds (tools/fillers.js) are phrases, too: expected, so a filler isn't heard as
+// a command.
 //
 //     node tools/phrases.js <commands.json> <phrases.jsonl>
 //
 // Each line of phrases.jsonl is {"text", "phones"}, as tools/corpus.js's sentences.
 
 import {readFileSync, writeFileSync} from 'node:fs';
+import {FILLERS} from './fillers.js';
 import {label} from './librispeech.js';
 import process from 'node:process';
 
@@ -76,6 +78,9 @@ for (const pattern of patterns) {
     for (const [ix, phrase] of expandPhrase(pattern, words).entries()) {
         fill(phrase, ix === 0);
     }
+}
+for (const filler of FILLERS) {
+    phrases.add(filler);
 }
 const lines = new Set([...phrases].map((phrase) => JSON.stringify(label(phrase))));
 writeFileSync(outPath, `${[...lines].join('\n')}\n`);

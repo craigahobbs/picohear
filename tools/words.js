@@ -7,7 +7,8 @@
 //
 //     node tools/words.js <sentences.jsonl> <words.bin> [--min-count=1]
 //
-// A site's expected phrases (tools/phrases.js) add their words when the site loads (lib/words.js's addWords).
+// A site's expected phrases (tools/phrases.js) add their words when the site loads (lib/words.js's addWords). The filler
+// sounds (tools/fillers.js) the corpus lacks are added the same way.
 //
 // The language model is an interpolated Kneser-Ney bigram (discount 0.75): a seen pair's probability is its discounted
 // count plus a share of the word's "continuation" probability (how many words it follows); an unseen pair's is that
@@ -16,7 +17,9 @@
 // is lib/words.js's.
 
 import {readFileSync, writeFileSync} from 'node:fs';
-import {encodeWords} from '../lib/words.js';
+import {addWords, encodeWords} from '../lib/words.js';
+import {FILLERS} from './fillers.js';
+import {label} from './librispeech.js';
 import process from 'node:process';
 
 const DISCOUNT = 0.75;
@@ -85,14 +88,15 @@ for (const [context, following] of pairs.entries()) {
         bigrams[context] = kept.map(([word, probability]) => [word, Math.log(probability)]);
     }
 }
-const bytes = encodeWords({
+const all = addWords({
     words,
     phones,
     'unigrams': Array.from({'length': boundary + 1}, (_, word) => Math.log(unigram(word))),
     backoffs,
     bigrams
-});
+}, FILLERS.map(label));
+const bytes = encodeWords(all);
 writeFileSync(outPath, bytes);
 const pairCount = Object.values(bigrams).reduce((sum, list) => sum + list.length, 0);
-console.log(`${outPath}: ${(bytes.length / 1e6).toFixed(2)} MB - ${words.length} words, ${pairCount} pairs ` +
+console.log(`${outPath}: ${(bytes.length / 1e6).toFixed(2)} MB - ${all.words.length} words, ${pairCount} pairs ` +
     `(seen at least ${minCount} times), from ${sentences.length} sentences`);

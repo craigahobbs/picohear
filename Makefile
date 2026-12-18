@@ -64,7 +64,7 @@ EXPORT_BITS ?= 4
 
 .PHONY: words export
 words: build/words/words.bin
-build/words/words.bin: build/data/sentences.jsonl tools/words.js lib/words.js lib/decoder.js | node_modules
+build/words/words.bin: build/data/sentences.jsonl tools/words.js tools/fillers.js lib/words.js lib/decoder.js | node_modules
 	mkdir -p build/words
 	node tools/words.js build/data/sentences.jsonl $@
 
