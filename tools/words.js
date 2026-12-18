@@ -94,7 +94,7 @@ const all = addWords({
     'unigrams': Array.from({'length': boundary + 1}, (_, word) => Math.log(unigram(word))),
     backoffs,
     bigrams
-}, FILLERS.map(label));
+}, Object.fromEntries(FILLERS.map(label).map(({text, phones: fillerPhones}) => [text, fillerPhones])));
 const bytes = encodeWords(all);
 writeFileSync(outPath, bytes);
 const pairCount = Object.values(bigrams).reduce((sum, list) => sum + list.length, 0);
