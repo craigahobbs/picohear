@@ -131,6 +131,16 @@ phrases include them all - RW-q4 on commands-dev: none acted 1.0% -> 0.2% (every
 88.4%; people-dev word error unchanged (25.4%). A site's phrases now add their words when it loads (lib/words.js's
 addWords) - the word file is the same for every site.
 
+The expected phrases' look-ahead: a partial word was ranked by its best general unigram, and the phrases counted only
+at its end - so a rare expected word was pruned mid-word ("dollars" after "fifty" heard as "dun's", "honest", "and";
+"withdrawals" as "with all's"). Now a partial word after a context is the better of its general estimate (times the
+general model's share, 0.03) and its context's expected next words' (lib/decoder.js's phraseLookahead). RW-q4 on
+commands-dev: found 88.4% -> 91.5%, none acted 0.2% (unchanged), wrong 0.1%; people-dev with the bank's phrases expected
+28.1% -> 28.0% (without them unchanged, 25.4%). The weight, swept again on commands-dev: 0.8 - 88.5% (0.0% none acted),
+0.9 - 90.1% (0.8%), 0.95 - 90.9% (0.2%), 0.97 - 91.5% (0.2%), 0.99 - 92.1% (0.4%) - still 0.97; the beam: 32 - 90.9%, 64 -
+91.5%, 128 - 91.7% - still 64. Measured once on test-commands: 87.6% found, 0.4% wrong, 0.4% none acted (85% before,
+through voice-commands' validator).
+
 The corpus: pg84 (Frankenstein) is pinned but no source matches its SHA-256, so corpus.js skips it - the corpus is
 the other books' 51,927 sentences.
 

@@ -135,6 +135,19 @@ test('Decoder, look-ahead - the likelier word outlasts the rarer, mid-word', () 
 });
 
 
+test('Decoder.expect, look-ahead - an expected word outlasts a likelier one, mid-word', () => {
+    const decoder = new Decoder({'words': ['cat', 'bat'], 'phones': ['K AE T', 'B AE T'], 'unigrams': [-1, -5, -1], 'backoffs': {}, 'bigrams': {}});
+    const logProbs = new Float32Array(3 * 40).fill(Math.log(0.1 / 38));
+    logProbs[1 + PHONES.indexOf('K')] = Math.log(0.45);
+    logProbs[1 + PHONES.indexOf('B')] = Math.log(0.45);
+    logProbs[40 + 1 + PHONES.indexOf('AE')] = Math.log(0.9);
+    logProbs[80 + 1 + PHONES.indexOf('T')] = Math.log(0.9);
+    decoder.expect(phraseModel([{'text': 'bat', 'phones': 'B AE T'}]));
+    assert.deepEqual(decoder.decode(logProbs, {'beam': 1}), ['bat']);
+    assert.equal(decoder.phraseLookahead.get(2).get(decoder.wordNodes[1]), Math.log(0.97));
+});
+
+
 test('phraseModel', () => {
     assert.deepEqual(phraseModel([{'text': 'a too', 'phones': 'AH | T UW'}, {'text': 'a cat a', 'phones': 'AH | K AE T | AH'}]), {
         'words': {'a': 'AH', 'too': 'T UW', 'cat': 'K AE T'},
