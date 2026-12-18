@@ -27,27 +27,28 @@ class MaskedNorm(nn.BatchNorm1d):
         return (frames - mean[None, :, None]) * scale[None, :, None] + self.bias[None, :, None]
 
 
-# A residual block: depthwise convolution (kernel, dilation), pointwise convolution, batch norm, ReLU
+# A residual block: depthwise convolution (kernel, dilation), pointwise convolution, batch norm, ReLU, dropout
 class Block(nn.Module):
 
-    def __init__(self, channels, kernel, dilation):
+    def __init__(self, channels, kernel, dilation, dropout):
         super().__init__()
         self.depthwise = nn.Conv1d(channels, channels, kernel, padding=dilation * (kernel - 1) // 2, dilation=dilation, groups=channels, bias=False)
         self.pointwise = nn.Conv1d(channels, channels, 1, bias=False)
         self.norm = MaskedNorm(channels)
+        self.dropout = nn.Dropout(dropout)
 
     def forward(self, frames, mask):
-        return (frames + torch.relu(self.norm(self.pointwise(self.depthwise(frames)), mask))) * mask
+        return (frames + self.dropout(torch.relu(self.norm(self.pointwise(self.depthwise(frames)), mask)))) * mask
 
 
 # The network - classes is the phones and CTC's blank
 class Hearer(nn.Module):
 
-    def __init__(self, classes, channels=256, kernel=5, dilations=(1, 2, 4, 1, 2, 4)):
+    def __init__(self, classes, channels=256, kernel=5, dilations=(1, 2, 4, 1, 2, 4), dropout=0):
         super().__init__()
         self.input = nn.Conv1d(BANDS, channels, 5, stride=2, padding=2, bias=False)
         self.input_norm = MaskedNorm(channels)
-        self.blocks = nn.ModuleList([Block(channels, kernel, dilation) for dilation in dilations])
+        self.blocks = nn.ModuleList([Block(channels, kernel, dilation, dropout) for dilation in dilations])
         self.output = nn.Conv1d(channels, classes, 1)
 
     # Phone log-probabilities (batch x frames x classes) of log-mel frames (batch x BANDS x frames, counts) - each layer's

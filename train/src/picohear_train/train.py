@@ -19,7 +19,7 @@ import torch.nn.functional as functional
 
 from .augment import augment, warp_banks
 from .data import CLASSES, batches, load_clips, padded_length
-from .features import filterbank, log_mel
+from .features import filterbank, log_mel, smoothing
 from .model import Hearer, output_frames
 
 
@@ -66,14 +66,14 @@ def greedy(log_probs, count):
 
 
 # The phone error rate of a model on clips
-def phone_error_rate(model, clips, bank, device):
+def phone_error_rate(model, clips, bank, smooth, device):
     model.eval()
     errors = 0
     total = 0
     with torch.no_grad():
         for indexes in batches(clips, 400, 64, 0):
             audio, lengths = batch_audio(clips, indexes, device)
-            frames, counts = log_mel(audio, lengths, bank)
+            frames, counts = log_mel(audio, lengths, bank, smooth)
             log_probs = model(frames, counts).cpu()
             for row, ix in enumerate(indexes):
                 errors += edit_distance(greedy(log_probs[row], int(output_frames(counts[row]))), clips[ix]['labels'])
@@ -91,6 +91,8 @@ def main():
     parser.add_argument('--epochs', type=int, default=30)
     parser.add_argument('--channels', type=int, default=256)
     parser.add_argument('--rate', type=float, default=0.002)
+    parser.add_argument('--dropout', type=float, default=0)
+    parser.add_argument('--cepstra', type=int, default=0, help='keep this many cepstral coefficients (0: no smoothing)')
     args = parser.parse_args()
     os.makedirs(args.run, exist_ok=True)
     device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
@@ -104,13 +106,14 @@ def main():
         'val': load_clips(args.speech, 'split', {'val'}),
         'val-voice': load_clips(args.speech, 'split', {'val-voice'}),
         'test-general': load_clips(args.test, 'set', {'general'}),
-        'test-commands': load_clips(args.test, 'set', {'commands'})
+        'test-commands': load_clips(args.test, 'set', {'commands'}),
+        'test-human': load_clips(args.test, 'set', {'human'})
     }
     hours = sum(len(clip['audio']) for clip in train) / 16000 / 3600
     print(f'{len(train)} training clips ({hours:.1f} h), loaded in {time.time() - started:.0f} s', flush=True)
 
     # The model and optimizer - AdamW, a linear warmup over the first epoch, then a cosine decay to 1%
-    model = Hearer(CLASSES, channels=args.channels).to(device)
+    model = Hearer(CLASSES, channels=args.channels, dropout=args.dropout).to(device)
     parameters = sum(parameter.numel() for parameter in model.parameters())
     print(f'{parameters:,} parameters', flush=True)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.rate, weight_decay=0.01)
@@ -120,6 +123,7 @@ def main():
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, schedule)
     banks = warp_banks(device)
     bank = filterbank().to(device)
+    smooth = smoothing(args.cepstra).to(device) if args.cepstra else None
 
     # The epochs
     best = None
@@ -130,7 +134,7 @@ def main():
         for indexes in batches(train, 300, 96, epoch):
             audio, lengths = batch_audio(train, indexes, device)
             audio, lengths, item_banks = augment(audio, lengths, banks, generator)
-            frames, counts = log_mel(audio, lengths, item_banks)
+            frames, counts = log_mel(audio, lengths, item_banks, smooth)
             frames = spec_augment(frames, counts, generator)
             log_probs = model(frames, counts)
             labels = torch.tensor([label for ix in indexes for label in train[ix]['labels']], dtype=torch.long)
@@ -142,7 +146,7 @@ def main():
             optimizer.step()
             scheduler.step()
             losses.append(loss.item())
-        rates = {name: phone_error_rate(model, clips, bank, device) for name, clips in sets.items()}
+        rates = {name: phone_error_rate(model, clips, bank, smooth, device) for name, clips in sets.items() if clips}
         entry = {'epoch': epoch, 'loss': sum(losses) / len(losses), **rates, 'seconds': time.time() - started}
         with open(log_path, 'a', encoding='utf-8') as file:
             file.write(json.dumps(entry) + '\n')
@@ -150,7 +154,7 @@ def main():
               f' ({entry["seconds"]:.0f} s)', flush=True)
         if best is None or rates['val-voice'] < best:
             best = rates['val-voice']
-            torch.save({'model': model.state_dict(), 'channels': args.channels, 'epoch': epoch}, os.path.join(args.run, 'best.pt'))
+            torch.save({'model': model.state_dict(), 'channels': args.channels, 'cepstra': args.cepstra, 'epoch': epoch}, os.path.join(args.run, 'best.pt'))
 
 
 if __name__ == '__main__':

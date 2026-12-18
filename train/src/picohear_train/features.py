@@ -43,13 +43,25 @@ def filterbank(warp=1.0):
     return bank.float()
 
 
+# The cepstral smoothing (BANDS x BANDS) - keeps a frame's first `keep` cepstral coefficients (its spectral envelope: the
+# vocal tract's formants, which say the phone) and drops the rest (the voice's pitch harmonics, which don't)
+def smoothing(keep):
+    index = torch.arange(BANDS, dtype=torch.float64)
+    dct = torch.cos(math.pi / BANDS * (index[None, :] + 0.5) * index[:, None]) * math.sqrt(2 / BANDS)
+    dct[0] /= math.sqrt(2)
+    return (dct[:keep].T @ dct[:keep]).float()
+
+
 # Log-mel frames (batch x BANDS x frames) of audio (batch x samples) - banks is one filterbank, or one per item (batch x
-# BANDS x bins); lengths (samples) mask each item's padding out of its band means. Returns the frames and their counts.
-def log_mel(audio, lengths, banks):
+# BANDS x bins); lengths (samples) mask each item's padding out of its band means; smooth is an optional cepstral
+# smoothing. Returns the frames and their counts.
+def log_mel(audio, lengths, banks, smooth=None):
     window = torch.hann_window(WINDOW, device=audio.device)
     spectrum = torch.stft(audio, FFT, HOP, WINDOW, window, center=False, return_complex=True)
     power = spectrum.real ** 2 + spectrum.imag ** 2
     frames = torch.log(torch.matmul(banks, power) + 1e-6)
+    if smooth is not None:
+        frames = torch.matmul(smooth, frames)
     counts = torch.div(lengths - WINDOW, HOP, rounding_mode='floor') + 1
     mask = (torch.arange(frames.shape[2], device=audio.device)[None, :] < counts[:, None]).float()
     means = (frames * mask[:, None, :]).sum(dim=2) / counts[:, None]

@@ -7,7 +7,7 @@ help:
 	@echo 'usage: make [corpus|speech|testset|train|clean|superclean]'
 	@echo '  corpus   - the pinned books'"'"' sentences and their phones (build/data/sentences.jsonl)'
 	@echo '  speech   - the training speech: Phonon (Ollama) and PicoVox (build/data/speech/)'
-	@echo '  testset  - the test sets: macOS voices, never trained on (build/data/test/ - macOS)'
+	@echo '  testset  - the test sets: macOS voices and people (LibriSpeech), never trained on (build/data/test/ - macOS)'
 	@echo '  train    - train the phone network (build/train/run)'
 
 

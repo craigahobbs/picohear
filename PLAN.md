@@ -13,10 +13,17 @@ voice-commands' regular expressions on its text find a site's commands - against
 
 ## The scoreboard
 
-Phone error rate (greedy), on voices the training never hears:
+Phone error rate (greedy), on voices the training never hears - val-voice is two held-out Phonon voices (it chooses the
+epoch); macOS is eight macOS voices (another TTS family); people is LibriSpeech's test-clean (40 people reading):
 
-| Run | Network | Speech | val-voice | test-general (macOS) | test-commands (macOS) |
-| --- | --- | --- | --- | --- | --- |
+| Run | Network | Speech | val-voice | macOS general | macOS commands | people |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | 517K: log-mel, 6 blocks of 256 | 20 h: Phonon 35 voices, PicoVox 12 | 23.3% | 44.4% | 41.9% | 35.4% |
+
+Run A (2026-12-18, 30 epochs, 17 min): deletions are most of the errors on unheard voices (the network says blank when
+unsure) - 21 to 33% of the phones of the macOS voices, against 6 to 11% on the held-out Phonon voices. Not speaking rate
+(the macOS voices are within the training's). The likely cause: the training's voices are one family - PicoVox's are
+distilled from Phonon's. Real people are closer to it than macOS's voices are.
 
 
 ## Now: the pilot
@@ -42,6 +49,10 @@ The first question: can a small network trained only on synthetic voices hear th
   them
 - 2026-12-18 - Numbers come out as digits - "transfer 100 dollars" (the user's decision): the decoder's spoken words,
   then their written form (lib/numbers.js - PicoVox's numberWords inverted)
+
+
+- 2026-12-18 - People to measure by: LibriSpeech's test-clean (CC BY 4.0, pinned by SHA-256, measurement only - never
+  trained on); its text is in the training corpus once ("what was that")
 
 
 ## Dead ends

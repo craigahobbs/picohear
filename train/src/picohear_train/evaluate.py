@@ -1,0 +1,46 @@
+# Licensed under the MIT License
+# https://github.com/craigahobbs/picohear/blob/main/LICENSE
+
+# A trained model's phone error rate on each measurement set
+#
+#     python -m picohear_train.evaluate <model.pt> <speech manifest> <test manifest>
+
+import argparse
+
+import torch
+
+from .data import CLASSES, load_clips
+from .features import filterbank, smoothing
+from .model import Hearer
+from .train import phone_error_rate
+
+
+# Main
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('model')
+    parser.add_argument('speech')
+    parser.add_argument('test')
+    args = parser.parse_args()
+    device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
+    state = torch.load(args.model, map_location=device)
+    model = Hearer(CLASSES, channels=state['channels']).to(device)
+    model.load_state_dict(state['model'])
+    cepstra = state.get('cepstra', 0)
+    smooth = smoothing(cepstra).to(device) if cepstra else None
+    sets = {
+        'val': (args.speech, 'split', 'val'),
+        'val-voice': (args.speech, 'split', 'val-voice'),
+        'test-general': (args.test, 'set', 'general'),
+        'test-commands': (args.test, 'set', 'commands'),
+        'test-human': (args.test, 'set', 'human')
+    }
+    print(f'{args.model} (epoch {state["epoch"]})')
+    for name, (manifest, field, value) in sets.items():
+        clips = load_clips(manifest, field, {value})
+        if clips:
+            print(f'  {name:14s} PER {phone_error_rate(model, clips, filterbank().to(device), smooth, device):6.1%} ({len(clips)} clips)', flush=True)
+
+
+if __name__ == '__main__':
+    main()
