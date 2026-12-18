@@ -84,3 +84,21 @@ test('Decoder.languageModel', () => {
     assert.equal(decoder.languageModel(6, 1), -0.5 - 2);
     assert.equal(decoder.languageModel(2, 1), -2);
 });
+
+
+test('Decoder.expect - the phrases are favored', () => {
+    const decoder = new Decoder(WORDS);
+    assert.deepEqual(decoder.decode(frames('AH', '-', 'T', 'UW', '-')), ['a', 'two']);
+    decoder.expect(['a too', 'a zebra']);
+    assert.deepEqual(decoder.decode(frames('AH', '-', 'T', 'UW', '-')), ['a', 'too']);
+    assert.ok(decoder.languageModel(0, 4) > Math.log(0.5));
+    assert.equal(decoder.languageModel(1, 2), Math.log(0.5) - 2);
+});
+
+
+test('Decoder.expect - its weight', () => {
+    const decoder = new Decoder(WORDS);
+    decoder.expect(['a too'], 0.01);
+    assert.deepEqual(decoder.decode(frames('AH', '-', 'T', 'UW', '-')), ['a', 'two']);
+    assert.ok(Math.abs(decoder.languageModel(0, 3) - Math.log(0.99 * Math.exp(-0.1))) < 1e-9);
+});

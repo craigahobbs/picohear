@@ -54,6 +54,20 @@ sentences, tools/words.js; its weight 0.8 and word bonus 2, tuned on val-voice; 
 
 The beam matters (val-voice: 16 - 37.7%, 64 - 32.3%, 128 - 31.6%): the language model scores a word only at its end.
 
+Commands found (tools/commands.js - the decoder's written text, voice-commands' text matcher, the bank site's dev cases
+in the macOS test voices, 2416 cases; the bank site's phrases expected - tools/phrases.js, lib/decoder.js's expect):
+
+| Run | No phrases | Phrases 0.5 | Phrases 0.9 | Phrases 0.97 |
+| --- | --- | --- | --- | --- |
+| WM | 30.3% | 73.0% | 79.5% | 81.5% (wrong 0.2%) |
+| R (epoch 4, people only - never heard a synthetic voice) | 8.7% | 37.0% | 42.5% | 44.7% |
+
+Moonshine's text path on the same cases: about 80%. The misses: short utterances ("home" heard "10", "yeah" "you"),
+wordings outside the patterns, and numbers the phrases lack ("twelve hundred") - next: the page's own phrases (its
+context's), and every number.
+
+Post-training quantization (R at epoch 3, people-dev): 8 bits 28.9% (free), 5 bits 29.7%, 4 bits 31.1%, 3 bits 38.1%.
+
 
 ## Now: people's speech
 

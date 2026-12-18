@@ -4,7 +4,7 @@
 // The word error rate of the decoder on a model's saved phone log-probabilities (python -m picohear_train.outputs)
 //
 //     node tools/wer.js <words.json> <outputs prefix> [--beam=16] [--lm-weight=1] [--word-bonus=0] [--limit=<clips>]
-//         [--examples=<count>]
+//         [--examples=<count>] [--phrases=<phrases.jsonl>] [--phrase-weight=0.5]
 
 import {Decoder} from '../lib/decoder.js';
 import process from 'node:process';
@@ -30,6 +30,10 @@ const args = process.argv.slice(2);
 const option = (name, fallback) => Number(args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
 const [wordsPath, outputs] = args.filter((arg) => !arg.startsWith('--'));
 const decoder = new Decoder(JSON.parse(readFileSync(wordsPath, 'utf8')));
+const phrasesPath = args.find((arg) => arg.startsWith('--phrases='))?.split('=')[1];
+if (phrasesPath !== undefined) {
+    decoder.expect(readFileSync(phrasesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line).text), option('phrase-weight', 0.5));
+}
 const index = JSON.parse(readFileSync(`${outputs}.json`, 'utf8'));
 const bytes = readFileSync(`${outputs}.bin`);
 const all = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
