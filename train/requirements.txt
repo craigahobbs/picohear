@@ -1,0 +1,4 @@
+# The training environment (picohear_train) - build/venv-train (make build/venv-train.build); Python 3.12 through 3.14
+#   The training (PyTorch) and its arrays (numpy)
+torch==2.15.0
+numpy==2.5.5

@@ -1,0 +1,156 @@
+# Licensed under the MIT License
+# https://github.com/craigahobbs/picohear/blob/main/LICENSE
+
+# The training: CTC on the phones of the synthetic speech, augmented (augment.py), with SpecAugment's masks - and after
+# each epoch, the phone error rate (greedy CTC decoding) on held-out sentences (val), held-out voices (val-voice), and the
+# test sets' unseen voices (general sentences and bank commands). The best epoch by val-voice is kept (best.pt) - the
+# test sets choose nothing.
+#
+#     python -m picohear_train.train <speech clips.jsonl> <test clips.jsonl> <run directory> [--epochs N] [--channels C]
+
+import argparse
+import json
+import math
+import os
+import time
+
+import torch
+import torch.nn.functional as functional
+
+from .augment import augment, warp_banks
+from .data import CLASSES, batches, load_clips
+from .features import filterbank, log_mel
+from .model import Hearer, output_frames
+
+
+# A batch's audio (batch x samples, float) and lengths on the device
+def batch_audio(clips, indexes, device):
+    lengths = torch.tensor([len(clips[ix]['audio']) for ix in indexes])
+    audio = torch.zeros(len(indexes), int(lengths.max()))
+    for row, ix in enumerate(indexes):
+        audio[row, :lengths[row]] = torch.from_numpy(clips[ix]['audio'].astype('float32') / 32768)
+    return audio.to(device), lengths.to(device)
+
+
+# SpecAugment: two frequency masks of up to 10 bands, and a time mask of up to 4% of the frames per second of speech
+def spec_augment(frames, counts, generator):
+    for row in range(frames.shape[0]):
+        for _ in range(2):
+            width = int(torch.randint(11, (1,), generator=generator))
+            start = int(torch.randint(frames.shape[1] - width + 1, (1,), generator=generator))
+            frames[row, start:start + width, :] = 0
+        count = int(counts[row])
+        for _ in range(max(1, count // 100)):
+            width = int(torch.randint(max(1, count // 25), (1,), generator=generator))
+            start = int(torch.randint(max(1, count - width), (1,), generator=generator))
+            frames[row, :, start:start + width] = 0
+    return frames
+
+
+# Edit distance between two sequences
+def edit_distance(first, second):
+    previous = list(range(len(second) + 1))
+    for ix, item in enumerate(first, 1):
+        current = [ix]
+        for jx, other in enumerate(second, 1):
+            current.append(min(previous[jx] + 1, current[jx - 1] + 1, previous[jx - 1] + (item != other)))
+        previous = current
+    return previous[-1]
+
+
+# Greedy CTC decoding: each frame's best class, repeats collapsed, blanks dropped
+def greedy(log_probs, count):
+    best = log_probs[:count].argmax(dim=1).tolist()
+    return [label for ix, label in enumerate(best) if label != 0 and (ix == 0 or label != best[ix - 1])]
+
+
+# The phone error rate of a model on clips
+def phone_error_rate(model, clips, bank, device):
+    model.eval()
+    errors = 0
+    total = 0
+    with torch.no_grad():
+        for indexes in batches(clips, 400, 64, 0):
+            audio, lengths = batch_audio(clips, indexes, device)
+            frames, counts = log_mel(audio, lengths, bank)
+            log_probs = model(frames).cpu()
+            for row, ix in enumerate(indexes):
+                errors += edit_distance(greedy(log_probs[row], int(output_frames(counts[row]))), clips[ix]['labels'])
+                total += len(clips[ix]['labels'])
+    model.train()
+    return errors / total
+
+
+# Main
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('speech')
+    parser.add_argument('test')
+    parser.add_argument('run')
+    parser.add_argument('--epochs', type=int, default=30)
+    parser.add_argument('--channels', type=int, default=256)
+    parser.add_argument('--rate', type=float, default=0.002)
+    args = parser.parse_args()
+    os.makedirs(args.run, exist_ok=True)
+    device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
+    torch.manual_seed(1)
+    generator = torch.Generator().manual_seed(1)
+
+    # The clips
+    started = time.time()
+    train = load_clips(args.speech, 'split', {'train'})
+    sets = {
+        'val': load_clips(args.speech, 'split', {'val'}),
+        'val-voice': load_clips(args.speech, 'split', {'val-voice'}),
+        'test-general': load_clips(args.test, 'set', {'general'}),
+        'test-commands': load_clips(args.test, 'set', {'commands'})
+    }
+    hours = sum(len(clip['audio']) for clip in train) / 16000 / 3600
+    print(f'{len(train)} training clips ({hours:.1f} h), loaded in {time.time() - started:.0f} s', flush=True)
+
+    # The model and optimizer - AdamW, a linear warmup over the first epoch, then a cosine decay to 1%
+    model = Hearer(CLASSES, channels=args.channels).to(device)
+    parameters = sum(parameter.numel() for parameter in model.parameters())
+    print(f'{parameters:,} parameters', flush=True)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.rate, weight_decay=0.01)
+    steps_per_epoch = len(batches(train, 300, 96, 0))
+    total_steps = args.epochs * steps_per_epoch
+    schedule = lambda step: min(1, (step + 1) / steps_per_epoch) * (0.01 + 0.99 * 0.5 * (1 + math.cos(math.pi * min(1, step / total_steps))))
+    scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, schedule)
+    banks = warp_banks(device)
+    bank = filterbank().to(device)
+
+    # The epochs
+    best = None
+    log_path = os.path.join(args.run, 'log.jsonl')
+    for epoch in range(1, args.epochs + 1):
+        started = time.time()
+        losses = []
+        for indexes in batches(train, 300, 96, epoch):
+            audio, lengths = batch_audio(train, indexes, device)
+            audio, lengths, item_banks = augment(audio, lengths, banks, generator)
+            frames, counts = log_mel(audio, lengths, item_banks)
+            frames = spec_augment(frames, counts, generator)
+            log_probs = model(frames)
+            labels = torch.tensor([label for ix in indexes for label in train[ix]['labels']], dtype=torch.long)
+            label_lengths = torch.tensor([len(train[ix]['labels']) for ix in indexes], dtype=torch.long)
+            loss = functional.ctc_loss(log_probs.transpose(0, 1).cpu(), labels, output_frames(counts).cpu(), label_lengths, zero_infinity=True)
+            optimizer.zero_grad()
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            optimizer.step()
+            scheduler.step()
+            losses.append(loss.item())
+        rates = {name: phone_error_rate(model, clips, bank, device) for name, clips in sets.items()}
+        entry = {'epoch': epoch, 'loss': sum(losses) / len(losses), **rates, 'seconds': time.time() - started}
+        with open(log_path, 'a', encoding='utf-8') as file:
+            file.write(json.dumps(entry) + '\n')
+        print(f'epoch {epoch}: loss {entry["loss"]:.3f}, PER ' + ', '.join(f'{name} {rate:.1%}' for name, rate in rates.items()) +
+              f' ({entry["seconds"]:.0f} s)', flush=True)
+        if best is None or rates['val-voice'] < best:
+            best = rates['val-voice']
+            torch.save({'model': model.state_dict(), 'channels': args.channels, 'epoch': epoch}, os.path.join(args.run, 'best.pt'))
+
+
+if __name__ == '__main__':
+    main()

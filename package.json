@@ -1,0 +1,29 @@
+{
+    "type": "module",
+    "name": "picohear",
+    "version": "0.1.0",
+    "description": "PicoHear - speech recognition in pure JavaScript, its neural network in the code",
+    "keywords": [
+        "speech-recognition",
+        "speech-to-text",
+        "neural-network",
+        "offline"
+    ],
+    "homepage": "https://github.com/craigahobbs/picohear#readme",
+    "license": "MIT",
+    "author": {
+        "name": "Craig A. Hobbs",
+        "url": "https://github.com/craigahobbs"
+    },
+    "main": "./lib/index.js",
+    "exports": {
+        ".": "./lib/index.js",
+        "./lib/*": "./lib/*"
+    },
+    "files": [
+        "lib/**/*"
+    ],
+    "devDependencies": {
+        "picovox": "~2.0"
+    }
+}

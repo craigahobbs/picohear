@@ -1,0 +1,42 @@
+# PicoHear plan
+
+The working plan: where the project stands, what is being done now, what comes next, the decisions, and the dead ends.
+Keep it current - a result, a start or a stop, or a decision is written here when it happens.
+
+
+## The goal
+
+Speech to text in pure JavaScript, about 2 MB in all (network, words, and language model), accurate enough that
+voice-commands' regular expressions on its text find a site's commands - against Moonshine streaming tiny's 49 MB
+(voice-commands' current model).
+
+
+## The scoreboard
+
+Phone error rate (greedy), on voices the training never hears:
+
+| Run | Network | Speech | val-voice | test-general (macOS) | test-commands (macOS) |
+| --- | --- | --- | --- | --- | --- |
+
+
+## Now: the pilot
+
+The first question: can a small network trained only on synthetic voices hear the phones of voices it has never heard?
+
+1. Speech - about 20 hours: Phonon's 37 voices (2 held out) and PicoVox's 12 voices in its styles
+2. Ears - a 0.5M-parameter phone network (A: log-mel and time convolutions)
+3. Then, each kept only if it measures better: the code front end (B), a frequency convolution (C), PicoVox's exact frame
+   labels (D), articulatory features (E)
+4. Words - the word list, the language model, and the decoder: the word error rate
+5. Commands - voice-commands' regular expressions on the text: the bank's dev set
+
+
+## Decisions
+
+- 2026-12-18 - General speech to text, not command scoring against the audio (the user's decision); training on
+  synthetic speech only - Phonon and PicoVox; PyTorch and numpy for the training (train/, its own environment)
+
+
+## Dead ends
+
+(none yet)
