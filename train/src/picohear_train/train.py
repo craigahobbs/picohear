@@ -32,7 +32,8 @@ def batch_audio(clips, indexes, device):
     return audio.to(device), lengths.to(device)
 
 
-# SpecAugment: two frequency masks of up to 10 bands, and a time mask of up to 4% of the frames per second of speech
+# SpecAugment: two frequency masks of up to 10 bands, and a time mask of up to 80 ms per second of speech (a phone
+# masked longer can't be heard - its label teaches guessing)
 def spec_augment(frames, counts, generator):
     for row in range(frames.shape[0]):
         for _ in range(2):
@@ -41,7 +42,7 @@ def spec_augment(frames, counts, generator):
             frames[row, start:start + width, :] = 0
         count = int(counts[row])
         for _ in range(max(1, count // 100)):
-            width = int(torch.randint(max(1, count // 25), (1,), generator=generator))
+            width = int(torch.randint(9, (1,), generator=generator))
             start = int(torch.randint(max(1, count - width), (1,), generator=generator))
             frames[row, :, start:start + width] = 0
     return frames

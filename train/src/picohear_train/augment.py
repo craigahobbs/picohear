@@ -5,9 +5,13 @@
 # speech that the synthetic voices don't:
 #
 # - speed - 0.85 to 1.15 (pitch and tempo together, as a faster talker or a smaller speaker)
-# - vocal tract length - the mel bands' edges scaled 0.88 to 1.12 (features.filterbank)
+# - silence - 0 to 0.6 s before and after (a voice detector's lead-in and end-of-speech wait)
 # - reverb - half the clips: a synthetic room (exponentially decaying noise, RT60 0.1 to 0.7 s)
-# - noise - half the clips: white or pink noise at 5 to 40 dB SNR
+# - the microphone's band - a third: a low-pass at 3.4 to 7 kHz (a phone or a cheap microphone); a third: a high-pass at
+#   100 to 300 Hz
+# - other talkers - a fifth: another clip of the batch underneath, 10 to 30 dB down (babble, a TV)
+# - noise - white, pink, or brown: half the clips at 5 to 40 dB SNR, the rest a microphone's floor (45 to 70 dB)
+# - vocal tract length - the mel bands' edges scaled 0.88 to 1.12 (features.filterbank)
 
 import math
 
@@ -39,7 +43,13 @@ def augment(audio, lengths, banks, generator):
         size = max(1, int(clip.shape[0] / speed))
         items.append(functional.interpolate(clip[None, None, :], size=size, mode='linear', align_corners=False)[0, 0])
 
-    # Reverb and noise
+    # Silence before and after
+    for ix, clip in enumerate(items):
+        before = int(uniform(0, 0.6) * SAMPLE_RATE)
+        after = int(uniform(0, 0.6) * SAMPLE_RATE)
+        items[ix] = torch.cat([torch.zeros(before, device=device), clip, torch.zeros(after, device=device)])
+
+    # Reverb, the microphone's band, other talkers, and noise
     out_lengths = torch.tensor([item.shape[0] for item in items], device=device)
     out = torch.zeros(batch, int(out_lengths.max()), device=device)
     for ix, clip in enumerate(items):
@@ -53,17 +63,26 @@ def augment(audio, lengths, banks, generator):
             fft_size = 1 << math.ceil(math.log2(size + taps))
             wet = torch.fft.irfft(torch.fft.rfft(clip, fft_size) * torch.fft.rfft(response, fft_size), fft_size)[:size]
             clip = wet * (clip.abs().max() / (wet.abs().max() + 1e-9))
-        if torch.rand(1, generator=generator).item() < 0.5:
-            noise = torch.randn(size, device=device)
-            if torch.rand(1, generator=generator).item() < 0.5:
-                spectrum = torch.fft.rfft(noise)
-                spectrum[1:] /= torch.sqrt(torch.arange(1, spectrum.shape[0], device=device).float())
-                noise = torch.fft.irfft(spectrum, size)
-            snr = uniform(5, 40)
-            signal_power = (clip ** 2).mean() + 1e-9
-            noise = noise * torch.sqrt(signal_power / ((noise ** 2).mean() + 1e-9) / (10 ** (snr / 10)))
-            clip = clip + noise
-        out[ix, :size] = clip
+        band = torch.rand(1, generator=generator).item()
+        if band < 2 / 3:
+            spectrum = torch.fft.rfft(clip)
+            hertz = torch.arange(spectrum.shape[0], device=device) * SAMPLE_RATE / size
+            spectrum[(hertz > uniform(3400, 7000)) if band < 1 / 3 else (hertz < uniform(100, 300))] = 0
+            clip = torch.fft.irfft(spectrum, size)
+        if torch.rand(1, generator=generator).item() < 0.2:
+            other = items[(ix + 1) % batch]
+            other = torch.cat([other, torch.zeros(max(0, size - other.shape[0]), device=device)])[:size]
+            level = torch.sqrt(((clip ** 2).mean() + 1e-9) / ((other ** 2).mean() + 1e-9) / (10 ** (uniform(10, 30) / 10)))
+            clip = clip + other * level
+        noise = torch.randn(size, device=device)
+        color = torch.rand(1, generator=generator).item()
+        if color < 2 / 3:
+            spectrum = torch.fft.rfft(noise)
+            spectrum[1:] /= torch.arange(1, spectrum.shape[0], device=device).float() ** (0.5 if color < 1 / 3 else 1.0)
+            noise = torch.fft.irfft(spectrum, size)
+        snr = uniform(5, 40) if torch.rand(1, generator=generator).item() < 0.5 else uniform(45, 70)
+        signal_power = (clip ** 2).mean() + 1e-9
+        out[ix, :size] = clip + noise * torch.sqrt(signal_power / ((noise ** 2).mean() + 1e-9) / (10 ** (snr / 10)))
 
     # Vocal tract length: each item's filterbank
     choices = torch.randint(len(WARPS), (batch,), generator=generator)

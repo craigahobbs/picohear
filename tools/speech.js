@@ -6,11 +6,15 @@
 // are held out, for validation on voices the training never hears. Resumable: a clip already spoken is kept.
 //
 //     node tools/speech.js <sentences.jsonl> <out directory> [--phonon=<clips a voice>] [--picovox=<clips a voice>]
+//         [--fragments=<clips a voice>]
+//
+// Fragments are short utterances - one to four words of a training sentence, as a command is short.
 //
 // The manifest, <out directory>/clips.jsonl - each line {"path", "id", "engine", "voice", "style", "split", "seconds",
 // "text", "phones"}: split is "train", "val" (held-out sentences, heard voices), or "val-voice" (held-out voices)
 
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 import {availableParallelism} from 'node:os';
 import process from 'node:process';
@@ -135,6 +139,7 @@ if (!isMainThread) {
     const [sentencesPath, outDir] = args.filter((arg) => !arg.startsWith('--'));
     const phononCount = option('phonon', 400);
     const picovoxCount = option('picovox', 300);
+    const fragmentCount = option('fragments', 0);
 
     // The sentences, in a fixed shuffled order (by id); 2% are held out (val) - a clip's sentence is its own
     const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line)).sort((first, second) => (first.id < second.id ? -1 : 1));
@@ -163,6 +168,30 @@ if (!isMainThread) {
             const rng = random(clips.length + 1);
             const style = PICOVOX_STYLES[Math.floor(rng() * PICOVOX_STYLES.length)];
             addClip('picovox', voice, style, 0.8 + 0.5 * rng(), ix % 20 === 19 ? 'val' : 'train');
+        }
+    }
+    const addFragment = (engine, voice, style, rate, split) => {
+        const sentence = training[trainNext++ % training.length];
+        const rng = random(parseInt(sentence.id.slice(0, 8), 16));
+        const words = sentence.text.split(' ');
+        const groups = sentence.phones.split(' | ');
+        const count = Math.min(words.length, 1 + Math.floor(4 * rng()));
+        const start = Math.floor(rng() * (words.length - count + 1));
+        const text = words.slice(start, start + count).join(' ');
+        const id = createHash('sha256').update(text).digest('hex').slice(0, 16);
+        const name = engine === 'phonon' ? voice.replace(/[^A-Za-z]+/g, '-') : `${voice}-${style}`;
+        clips.push({
+            'path': `${engine}/${name}/f-${id}.wav`, id, engine, voice, style, rate, split,
+            'speak': `${text.charAt(0).toUpperCase()}${text.slice(1)}.`, text, 'phones': groups.slice(start, start + count).join(' | ')
+        });
+    };
+    for (let ix = 0; ix < fragmentCount; ix += 1) {
+        for (const voice of PHONON_VOICES.filter((name) => !HELD_OUT_VOICES.has(name))) {
+            addFragment('phonon', voice, null, 1, ix % 20 === 19 ? 'val' : 'train');
+        }
+        for (const voice of PICOVOX_VOICES) {
+            const rng = random(clips.length + 1);
+            addFragment('picovox', voice, PICOVOX_STYLES[Math.floor(rng() * PICOVOX_STYLES.length)], 0.8 + 0.5 * rng(), ix % 20 === 19 ? 'val' : 'train');
         }
     }
     for (const clip of clips) {
