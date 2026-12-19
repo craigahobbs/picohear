@@ -10,8 +10,9 @@
 // The manifest, <out directory>/clips.jsonl - each line {"path", "split" ("train" or "dev"), "voice", "text", "phones",
 // "seconds"}
 
-import {convert, label, utterances} from './librispeech.js';
 import {closeSync, existsSync, mkdirSync, openSync, readSync, writeFileSync} from 'node:fs';
+import {convert, label, utterances} from './librispeech.js';
+import {Buffer} from 'node:buffer';
 import process from 'node:process';
 
 
@@ -57,7 +58,9 @@ await Promise.all(Array.from({'length': 8}, async () => {
 }));
 
 // The manifest
-const lines = clips.map(({flac, ...clip}) => JSON.stringify({...clip, 'seconds': Number(wavSeconds(`${outDir}/${clip.path}`).toFixed(3))}));
+const lines = clips.map(
+    ({'flac': _flac, ...clip}) => JSON.stringify({...clip, 'seconds': Number(wavSeconds(`${outDir}/${clip.path}`).toFixed(3))})
+);
 writeFileSync(`${outDir}/clips.jsonl`, `${lines.join('\n')}\n`);
 const count = (split) => clips.filter((clip) => clip.split === split).length;
 console.log(`${outDir}/clips.jsonl: train ${count('train')} clips, dev ${count('dev')} clips`);

@@ -12,8 +12,8 @@
 //         [--word-bonus=<bonus>] [--failures=<count>]
 
 import {SITE, siteCommands} from './site.js';
-import {Decoder} from '../lib/decoder.js';
 import {addWords, parseWords} from '../lib/words.js';
+import {Decoder} from '../lib/decoder.js';
 import {createHash} from 'node:crypto';
 import process from 'node:process';
 import {readFileSync} from 'node:fs';
@@ -41,7 +41,9 @@ const chooser = new CommandChooser(compiled);
 const cases = new Map();
 const bank = JSON.parse(readFileSync(new URL('test/bank-dev.json', SITE), 'utf8'));
 const items = [
-    ...Object.entries(bank.commands).flatMap(([id, phrases]) => phrases.map((phrase) => (typeof phrase === 'string' ? {phrase, 'expect': id} : {...phrase, 'expect': id}))),
+    ...Object.entries(bank.commands).flatMap(([id, phrases]) => phrases.map(
+        (phrase) => (typeof phrase === 'string' ? {phrase, 'expect': id} : {...phrase, 'expect': id})
+    )),
     ...(bank.none ?? []).map((phrase) => (typeof phrase === 'string' ? {phrase, 'expect': null} : {...phrase, 'expect': null}))
 ];
 for (const item of items) {
@@ -69,14 +71,16 @@ for (const clip of index) {
             tally.none += 1;
             outcome = match === null ? null : 'acted';
         } else {
-            const correct = match?.id === item.expect && Object.entries(item.values ?? {}).every(([name, value]) => match.values?.[name] === value);
+            const correct = match?.id === item.expect &&
+                Object.entries(item.values ?? {}).every(([name, value]) => match.values?.[name] === value);
             outcome = correct ? 'correct' : match === null ? 'missed' : 'wrong';
         }
         if (outcome !== null) {
             tally[outcome] += 1;
         }
         if (outcome !== null && outcome !== 'correct' && failures.length < Number(option('failures', 0))) {
-            failures.push(`  ${outcome.padEnd(6)} "${item.phrase}" (${item.expect ?? 'none'}) heard "${text}"${match === null ? '' : ` - ${match.id}`}`);
+            const acted = match === null ? '' : ` - ${match.id}`;
+            failures.push(`  ${outcome.padEnd(6)} "${item.phrase}" (${item.expect ?? 'none'}) heard "${text}"${acted}`);
         }
     }
 }

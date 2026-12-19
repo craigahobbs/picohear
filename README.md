@@ -38,11 +38,16 @@ language model (`lib/words.js`), the decoder (`lib/decoder.js`), and the written
 
 ## Development
 
-`npm test` runs the unit tests. The model's data, training, and export (macOS - `say` and `afconvert`; PyTorch on
-Apple silicon):
+PicoHear is developed using [javascript-build](https://github.com/craigahobbs/javascript-build#readme):
 
 ```sh
-make corpus speech people testset   # the data
+make commit                         # tests, lint, docs, 100% coverage
+```
+
+The model's data, training, and export (macOS - `say` and `afconvert`; PyTorch on Apple silicon):
+
+```sh
+make corpus speech people testset   # the data: downloads/data/ (make clean keeps it; make superclean removes it)
 make train quantize export          # the network: model/picohear.safetensors
 make words                          # the words and language model: model/words.bin
 ```

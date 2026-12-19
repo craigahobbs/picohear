@@ -15,7 +15,7 @@ function sayingAh() {
         'blocks.0.pointwise.weight': [[2, 2], [0, 0, 0, 0]],
         'blocks.0.pointwise.bias': [[2], [0, 0]],
         'output.weight': [[40, 2], new Array(80).fill(0)],
-        'output.bias': [[40], Array.from({'length': 40}, (_, ix) => (ix === PHONES.indexOf('AH') + 1 ? 5 : 0))]
+        'output.bias': [[40], Array.from({'length': 40}, (_unused, ix) => (ix === PHONES.indexOf('AH') + 1 ? 5 : 0))]
     };
     let json = JSON.stringify({...Object.fromEntries(Object.entries(tensors).map(([name, [shape]], ix, entries) => {
         const start = entries.slice(0, ix).reduce((sum, [, [, values]]) => sum + 4 * values.length, 0);

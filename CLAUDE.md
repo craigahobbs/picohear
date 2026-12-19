@@ -11,7 +11,7 @@ working plan - read it before starting work, and keep it current (a result, a st
 there when it happens).
 
 - `lib/` - the package: `index.js` (`PicoHear`), `features.js`, `model.js`, `words.js`, `decoder.js`, `numbers.js` -
-  tested in `test/` (`npm test`, 100% coverage)
+  tested in `test/` (`make commit` - 100% coverage)
 - `model/` - the package's model: `picohear.safetensors` (the network) and `words.bin` (the words and language model),
   and its card (`model/README.md`)
 
@@ -22,8 +22,20 @@ there when it happens).
   voice-commands' bank site, compiled by its compiler: the commands and the site's phrase model)
 - `train/` - the training, the Python package `picohear_train` (`train/src/picohear_train/__init__.py` documents each
   module), run in `build/venv-train` (`make build/venv-train.build` - PyTorch and numpy); its data in `train/data/`
-- `build/` - gitignored: the environment, the data (`build/data/`), and the runs
-- `downloads/` - gitignored: the pinned books, and LibriSpeech (its audio, and its language model text)
+- `build/` - gitignored: the environment, the runs, and the outputs (`make clean` removes it)
+- `downloads/` - gitignored: the pinned books, LibriSpeech (its audio, and its language model text), and the data
+  (`downloads/data/` - `DATA_DIR`; hours of speech, so `make clean` keeps it - `make superclean` removes it)
+
+## javascript-build
+
+This is a [javascript-build](https://github.com/craigahobbs/javascript-build#readme) package. Read the javascript-build
+skill before running tests, lint, or coverage, changing the Makefile, adding or upgrading a dependency, optimizing or
+simplifying code, or preparing a release:
+[`../javascript-build/SKILL.md`](../javascript-build/SKILL.md) if that file exists, otherwise
+[https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md).
+
+`make commit` is the gate - the tests, lint (`lib/`, `test/`, and `tools/`), the documentation, and 100% coverage of
+`lib/` and `test/`.
 
 ## The pipeline
 

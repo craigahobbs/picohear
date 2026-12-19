@@ -9,12 +9,13 @@
 //
 // Each line: {"id", "book", "text" (the words, space-separated), "phones" (each word's phones, space-separated)}
 
-import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
-import {loadG2p} from 'picovox/lib/g2p.js';
-import process from 'node:process';
 import {setPronouncer, textToPhrases} from 'picovox/lib/lexicon.js';
 import {speechText, splitSentences} from 'picovox/lib/sentences.js';
+import {Buffer} from 'node:buffer';
+import {createHash} from 'node:crypto';
+import {loadG2p} from 'picovox/lib/g2p.js';
+import process from 'node:process';
 
 const root = new URL('..', import.meta.url).pathname;
 const {g2pModel} = await import('picovox/lib/models/g2pModel.js');
@@ -60,7 +61,8 @@ function paragraphs(text) {
     const start = text.search(/\*\*\* ?START OF (THE|THIS) PROJECT GUTENBERG[^\n]*\n/);
     const end = text.search(/\*\*\* ?END OF (THE|THIS) PROJECT GUTENBERG/);
     const body = text.slice(start < 0 ? 0 : text.indexOf('\n', start) + 1, end < 0 ? text.length : end);
-    return body.replace(/\r/g, '').split(/\n\s*\n/).map((paragraph) => paragraph.replace(/\s+/g, ' ').trim()).filter((paragraph) => paragraph !== '');
+    return body.replace(/\r/g, '').split(/\n\s*\n/).map((paragraph) => paragraph.replace(/\s+/g, ' ').trim()).
+        filter((paragraph) => paragraph !== '');
 }
 
 
@@ -88,7 +90,8 @@ for (const book of books) {
             }
             seen.add(text);
             const phones = words.map((word) => word.phones.map((phone) => phone.ph).join(' ')).join(' | ');
-            lines.push(JSON.stringify({'id': createHash('sha256').update(text).digest('hex').slice(0, 16), 'book': book.name, text, phones}));
+            const id = createHash('sha256').update(text).digest('hex').slice(0, 16);
+            lines.push(JSON.stringify({id, 'book': book.name, text, phones}));
             count += 1;
         }
     }

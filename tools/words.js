@@ -87,7 +87,8 @@ for (const word of [...counts.keys()].sort(byCount)) {
         break;
     }
     const forms = pronunciations.get(word);
-    const labeled = forms ? {'text': word, 'phones': [...forms.entries()].sort((first, second) => second[1] - first[1])[0][0]} : label(word);
+    const commonest = forms && [...forms.entries()].sort((first, second) => second[1] - first[1])[0][0];
+    const labeled = forms ? {'text': word, 'phones': commonest} : label(word);
     if (labeled.text === word) {
         words.push(word);
         phones.push(labeled.phones);
@@ -148,7 +149,7 @@ for (const [context, list] of contexts) {
 const all = addWords({
     words,
     phones,
-    'unigrams': Array.from({'length': boundary + 1}, (_, word) => Math.log(unigram(word))),
+    'unigrams': Array.from({'length': boundary + 1}, (_unused, word) => Math.log(unigram(word))),
     backoffs,
     bigrams
 }, Object.fromEntries(FILLERS.map(label).map(({text, phones: fillerPhones}) => [text, fillerPhones])));

@@ -125,7 +125,9 @@ test('Decoder.expect - its weight', () => {
 
 
 test('Decoder, look-ahead - the likelier word outlasts the rarer, mid-word', () => {
-    const decoder = new Decoder({'words': ['cat', 'bat'], 'phones': ['K AE T', 'B AE T'], 'unigrams': [-1, -5, -1], 'backoffs': {}, 'bigrams': {}});
+    const decoder = new Decoder({
+        'words': ['cat', 'bat'], 'phones': ['K AE T', 'B AE T'], 'unigrams': [-1, -5, -1], 'backoffs': {}, 'bigrams': {}
+    });
     const logProbs = new Float32Array(3 * 40).fill(Math.log(0.1 / 38));
     logProbs[1 + PHONES.indexOf('K')] = Math.log(0.45);
     logProbs[1 + PHONES.indexOf('B')] = Math.log(0.45);
@@ -136,7 +138,9 @@ test('Decoder, look-ahead - the likelier word outlasts the rarer, mid-word', () 
 
 
 test('Decoder.expect, look-ahead - an expected word outlasts a likelier one, mid-word', () => {
-    const decoder = new Decoder({'words': ['cat', 'bat'], 'phones': ['K AE T', 'B AE T'], 'unigrams': [-1, -5, -1], 'backoffs': {}, 'bigrams': {}});
+    const decoder = new Decoder({
+        'words': ['cat', 'bat'], 'phones': ['K AE T', 'B AE T'], 'unigrams': [-1, -5, -1], 'backoffs': {}, 'bigrams': {}
+    });
     const logProbs = new Float32Array(3 * 40).fill(Math.log(0.1 / 38));
     logProbs[1 + PHONES.indexOf('K')] = Math.log(0.45);
     logProbs[1 + PHONES.indexOf('B')] = Math.log(0.45);

@@ -30,7 +30,7 @@ test('encodeWords, parseWords', () => {
 test('encodeWords, parseWords - many words (two-byte varints), and the least log-probability', () => {
     const count = 300;
     const words = {
-        'words': Array.from({'length': count}, (_, ix) => `w${ix}`),
+        'words': Array.from({'length': count}, (_unused, ix) => `w${ix}`),
         'phones': Array.from({'length': count}, () => 'AH'),
         'unigrams': Array.from({'length': count + 1}, () => -40),
         'backoffs': {'0': -1},

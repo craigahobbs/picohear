@@ -7,10 +7,11 @@
 // language model text (https://www.openslr.org/11 - public domain), downloaded and checked the same way.
 
 import {createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync} from 'node:fs';
+import {setPronouncer, textToPhrases} from 'picovox/lib/lexicon.js';
+import {Buffer} from 'node:buffer';
 import {createHash} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {loadG2p} from 'picovox/lib/g2p.js';
-import {setPronouncer, textToPhrases} from 'picovox/lib/lexicon.js';
 import {speechText} from 'picovox/lib/sentences.js';
 
 const MIRROR = 'https://openslr.elda.org/resources';

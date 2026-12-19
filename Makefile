@@ -2,22 +2,70 @@
 # https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
 
-.PHONY: help
+# Download javascript-build
+JAVASCRIPT_BUILD_DIR ?= ../javascript-build
+define WGET
+ifeq '$$(wildcard $(notdir $(1)))' ''
+$$(info Downloading $(notdir $(1)))
+$$(shell [ -f $(JAVASCRIPT_BUILD_DIR)/$(notdir $(1)) ] && cp $(JAVASCRIPT_BUILD_DIR)/$(notdir $(1)) . || $(call WGET_CMD, $(1)))
+endif
+endef
+WGET_CMD = if command -v wget >/dev/null 2>&1; then wget -q -c $(1); else curl -f -Os $(1); fi
+$(eval $(call WGET, https://craigahobbs.github.io/javascript-build/Makefile.base))
+$(eval $(call WGET, https://craigahobbs.github.io/javascript-build/jsdoc.json))
+
+
+# Include javascript-build
+include Makefile.base
+
+
+# The development tools are linted too
+LINT_ARGS := $(LINT_ARGS) tools/
+
+
+# make clean removes build/ (javascript-build's) and the downloaded javascript-build files
+clean:
+	rm -rf Makefile.base jsdoc.json
+
+
+# make superclean also removes the downloads (downloads/ - the pinned books, LibriSpeech, and the data)
+superclean:
+	rm -rf downloads
+
+
+# make help - javascript-build's usage, and the data and the training
 help:
-	@echo 'usage: make [corpus|speech|people|testset|train|quantize|export|words|clean|superclean]'
-	@echo '  corpus   - the pinned books'"'"' sentences and their phones (build/data/sentences.jsonl)'
-	@echo '  speech   - the generated training speech: Phonon (Ollama), PicoVox, and macOS voices (build/data/speech/)'
-	@echo '  people   - people'"'"'s training speech: LibriSpeech train-clean-100 and dev-clean (build/data/people/ - macOS)'
-	@echo '  testset  - the test sets: macOS voices and people (LibriSpeech), never trained on (build/data/test/ - macOS)'
-	@echo '  train    - train the phone network (build/train/run)'
-	@echo '  quantize - fine-tune it with its weights quantized (build/train/quantized - BITS, default 4)'
-	@echo '  export   - the quantized network, for the package (model/picohear.safetensors)'
-	@echo '  words    - the words and language model, for the package (model/words.bin)'
+	@echo
+	@echo 'The data, the training, and the package'"'"'s model:'
+	@echo '  make corpus     the pinned books'"'"' sentences and their phones ($(DATA_DIR)/sentences.jsonl)'
+	@echo '  make speech     the generated training speech: Phonon (Ollama), PicoVox, and macOS voices ($(DATA_DIR)/speech/)'
+	@echo '  make people     people'"'"'s training speech: LibriSpeech train-clean-100 and dev-clean ($(DATA_DIR)/people/ - macOS)'
+	@echo '  make testset    the test sets: macOS voices and people (LibriSpeech), never trained on ($(DATA_DIR)/test/ - macOS)'
+	@echo '  make train      train the phone network ($(TRAIN_DIR)/run)'
+	@echo '  make quantize   fine-tune it with its weights quantized ($(TRAIN_DIR)/quantized - BITS, default 4)'
+	@echo '  make export     the quantized network, for the package (model/picohear.safetensors)'
+	@echo '  make words      the words and language model, for the package (model/words.bin)'
 
 
-node_modules: package.json
-	npm install
-	touch $@
+# The data - hours of speech, outside build/ so make clean keeps it (make superclean removes it)
+DATA_DIR ?= downloads/data
+
+.PHONY: corpus speech people testset
+corpus: $(DATA_DIR)/sentences.jsonl
+# (build/npm.build is order-only: an npm install doesn't redo the data)
+$(DATA_DIR)/sentences.jsonl: tools/corpus.js train/data/books.json | build/npm.build
+	mkdir -p $(DATA_DIR)
+	$(NODE_SHELL) node tools/corpus.js $@
+
+# (speech, people, and testset use the system's Node - macOS's voices and audio tools, and Ollama)
+speech: $(DATA_DIR)/sentences.jsonl build/npm.build
+	node tools/speech.js $(DATA_DIR)/sentences.jsonl $(DATA_DIR)/speech $(SPEECH_ARGS)
+
+people: build/npm.build
+	node tools/people.js $(DATA_DIR)/people
+
+testset: $(DATA_DIR)/sentences.jsonl build/npm.build
+	node tools/testset.js $(DATA_DIR)/sentences.jsonl $(DATA_DIR)/test
 
 
 # The training environment - build/venv-train from train/requirements.txt
@@ -31,24 +79,6 @@ build/venv-train.build: train/requirements.txt
 	touch $@
 
 
-# The data
-.PHONY: corpus speech people testset
-corpus: build/data/sentences.jsonl
-# (node_modules is order-only: an npm install doesn't redo the data)
-build/data/sentences.jsonl: tools/corpus.js train/data/books.json | node_modules
-	mkdir -p build/data
-	node tools/corpus.js $@
-
-speech: build/data/sentences.jsonl node_modules
-	node tools/speech.js build/data/sentences.jsonl build/data/speech $(SPEECH_ARGS)
-
-people: node_modules
-	node tools/people.js build/data/people
-
-testset: build/data/sentences.jsonl node_modules
-	node tools/testset.js build/data/sentences.jsonl build/data/test
-
-
 # The training
 TRAIN_DIR ?= build/train
 TRAIN_ARGS ?= --epochs 20 --channels 384 --dilations 1,2,4,1,2,4,1,2,4,1,2
@@ -57,13 +87,13 @@ TRAIN_PYTHON := env PYTHONPATH=$(CURDIR)/train/src build/venv-train/bin/python -
 
 .PHONY: train
 train: build/venv-train.build
-	$(TRAIN_PYTHON) -m picohear_train.train build/data/speech/clips.jsonl build/data/test/clips.jsonl $(TRAIN_DIR)/run \
-		--people build/data/people/clips.jsonl $(TRAIN_ARGS)
+	$(TRAIN_PYTHON) -m picohear_train.train $(DATA_DIR)/speech/clips.jsonl $(DATA_DIR)/test/clips.jsonl $(TRAIN_DIR)/run \
+		--people $(DATA_DIR)/people/clips.jsonl $(TRAIN_ARGS)
 
 .PHONY: quantize
 quantize: build/venv-train.build
-	$(TRAIN_PYTHON) -m picohear_train.train build/data/speech/clips.jsonl build/data/test/clips.jsonl $(TRAIN_DIR)/quantized \
-		--people build/data/people/clips.jsonl --init $(TRAIN_DIR)/run/best.pt --bits $(BITS) --epochs 3 --rate 0.0005
+	$(TRAIN_PYTHON) -m picohear_train.train $(DATA_DIR)/speech/clips.jsonl $(DATA_DIR)/test/clips.jsonl $(TRAIN_DIR)/quantized \
+		--people $(DATA_DIR)/people/clips.jsonl --init $(TRAIN_DIR)/run/best.pt --bits $(BITS) --epochs 3 --rate 0.0005
 
 
 # The package's model: the exported network, and the words and language model
@@ -72,14 +102,6 @@ export: build/venv-train.build
 	$(TRAIN_PYTHON) -m picohear_train.export $(TRAIN_DIR)/quantized/best.pt model/picohear.safetensors --bits $(BITS)
 
 words: model/words.bin
-model/words.bin: build/data/sentences.jsonl tools/words.js tools/fillers.js tools/librispeech.js lib/words.js lib/decoder.js | node_modules
-	node tools/words.js build/data/sentences.jsonl $@
-
-
-# make clean keeps the data (build/data - hours of speech); make superclean removes it, and the downloads, too
-.PHONY: clean superclean
-clean:
-	rm -rf build/train build/smoke build/venv-train build/venv-train.build node_modules package-lock.json
-
-superclean: clean
-	rm -rf build downloads
+model/words.bin: $(DATA_DIR)/sentences.jsonl tools/words.js tools/fillers.js tools/librispeech.js lib/words.js lib/decoder.js \
+		| build/npm.build
+	$(NODE_SHELL) node tools/words.js $(DATA_DIR)/sentences.jsonl $@

@@ -9,16 +9,16 @@
 // With --site, the decoder expects voice-commands' bank site's phrases (../voice-commands - its compiler's phrase
 // model). The decoder's options default to its own (lib/decoder.js's decode).
 
-import {Decoder} from '../lib/decoder.js';
 import {addWords, parseWords} from '../lib/words.js';
-import {siteCommands} from './site.js';
+import {Decoder} from '../lib/decoder.js';
 import process from 'node:process';
 import {readFileSync} from 'node:fs';
+import {siteCommands} from './site.js';
 
 
 // Edit distance between two sequences
 function editDistance(first, second) {
-    let previous = Array.from({'length': second.length + 1}, (_, ix) => ix);
+    let previous = Array.from({'length': second.length + 1}, (_unused, ix) => ix);
     for (let ix = 1; ix <= first.length; ix += 1) {
         const current = [ix];
         for (let jx = 1; jx <= second.length; jx += 1) {
@@ -61,13 +61,13 @@ for (const [ix, clip] of index.entries()) {
         continue;
     }
     const reference = clip.text.split(' ');
-    const words = decoder.decode(logProbs, options);
-    const clipErrors = editDistance(words, reference);
+    const heard = decoder.decode(logProbs, options);
+    const clipErrors = editDistance(heard, reference);
     errors += clipErrors;
     total += reference.length;
     unknown += reference.filter((word) => !known.has(word)).length;
     if (examples.length < option('examples', 0)) {
-        examples.push(`  ${clipErrors}/${reference.length} ref ${clip.text}\n       hyp ${words.join(' ')}`);
+        examples.push(`  ${clipErrors}/${reference.length} ref ${clip.text}\n       hyp ${heard.join(' ')}`);
     }
 }
 console.log(`WER ${(100 * errors / total).toFixed(1)}% (${total} words, ${(100 * unknown / total).toFixed(1)}% not in the word list) ` +

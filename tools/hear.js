@@ -10,6 +10,7 @@
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 import {dirname, join} from 'node:path';
 import {readFileSync, writeFileSync} from 'node:fs';
+import {Buffer} from 'node:buffer';
 import {Hearer} from '../lib/model.js';
 import {availableParallelism} from 'node:os';
 import {logMel} from '../lib/features.js';
@@ -34,13 +35,13 @@ if (!isMainThread) {
 
     // The clips in interleaved shares, one per worker
     const jobs = Math.min(clips.length, option('jobs', Math.max(1, availableParallelism() - 4)));
-    const shares = await Promise.all(Array.from({'length': jobs}, (_, job) => new Promise((resolve, reject) => {
-        const paths = clips.filter((_, ix) => ix % jobs === job).map((clip) => join(dirname(manifest), clip.path));
+    const shares = await Promise.all(Array.from({'length': jobs}, (_unused, job) => new Promise((resolve, reject) => {
+        const paths = clips.filter((_clip, ix) => ix % jobs === job).map((clip) => join(dirname(manifest), clip.path));
         const worker = new Worker(new URL(import.meta.url), {'workerData': {modelPath, paths}});
         worker.on('message', resolve);
         worker.on('error', reject);
     })));
-    const outputs = clips.map((_, ix) => shares[ix % jobs][Math.floor(ix / jobs)]);
+    const outputs = clips.map((_clip, ix) => shares[ix % jobs][Math.floor(ix / jobs)]);
     writeFileSync(`${out}.bin`, Buffer.concat(outputs.map((output) => Buffer.from(output.buffer, output.byteOffset, output.byteLength))));
     writeFileSync(`${out}.json`, JSON.stringify(clips.map((clip, ix) => ({
         'path': clip.path, 'voice': clip.voice, 'text': clip.text, 'frames': outputs[ix].length / 40

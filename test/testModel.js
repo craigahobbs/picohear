@@ -75,7 +75,7 @@ function quantizedNetwork() {
     for (const [name, [shape, values]] of Object.entries(WEIGHTS)) {
         const width = values.length / shape[0];
         const rowGroups = Math.ceil(width / 32);
-        const scales = Array.from({'length': shape[0] * rowGroups}, (_, group) => [1, 0.5, 0.25][group % 3]);
+        const scales = Array.from({'length': shape[0] * rowGroups}, (_unused, group) => [1, 0.5, 0.25][group % 3]);
         const integers = values.map((value, ix) => {
             const group = Math.floor(ix / width) * rowGroups + Math.floor((ix % width) / 32);
             return value / scales[group] + 7;
@@ -131,7 +131,7 @@ test('Hearer.logProbs', () => {
 
 
 test('Hearer, quantized weights', () => {
-    const frames = new Float32Array(4 * BANDS).map((_, ix) => Math.sin(ix));
+    const frames = new Float32Array(4 * BANDS).map((_unused, ix) => Math.sin(ix));
     const quantized = new Hearer(quantizedNetwork()).logProbs(frames, 4);
     const float = new Hearer(smallNetwork()).logProbs(frames, 4);
     assert.deepEqual([...quantized], [...float]);

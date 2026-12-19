@@ -38,7 +38,8 @@ async function say(voice, text, path) {
     for (let attempt = 1; ; attempt += 1) {
         try {
             await new Promise((resolve, reject) => {
-                execFile('say', ['-v', voice, '-o', `${path}.tmp.wav`, '--data-format=LEI16@16000', text], {'timeout': 60000}, (error) => (error ? reject(error) : resolve()));
+                const args = ['-v', voice, '-o', `${path}.tmp.wav`, '--data-format=LEI16@16000', text];
+                execFile('say', args, {'timeout': 60000}, (error) => (error ? reject(error) : resolve()));
             });
             renameSync(`${path}.tmp.wav`, path);
             return;
@@ -64,19 +65,25 @@ for (const [voiceIndex, voice] of VOICES.entries()) {
     for (let ix = 0; ix < 150; ix += 1) {
         const sentence = heldOut[(voiceIndex * 150 + ix) % heldOut.length];
         const speak = `${sentence.text.charAt(0).toUpperCase()}${sentence.text.slice(1)}.`;
-        clips.push({'path': `general/${voiceName(voice)}/${sentence.id}.wav`, 'set': 'general', voice, speak, 'text': sentence.text, 'phones': sentence.phones});
+        clips.push({
+            'path': `general/${voiceName(voice)}/${sentence.id}.wav`, 'set': 'general', voice, speak, 'text': sentence.text,
+            'phones': sentence.phones
+        });
     }
 }
 
 // Commands: the bank's dev phrases, from voice-commands' cache
 const cache = new URL('../../voice-commands/test/cache/', import.meta.url).pathname;
 const bank = JSON.parse(readFileSync(new URL('../../voice-commands/test/bank-dev.json', import.meta.url), 'utf8'));
-const phrases = [...new Set([...Object.values(bank.commands).flat(), ...(bank.none ?? [])].map((phrase) => (typeof phrase === 'string' ? phrase : phrase.phrase)))];
+const phrases = [...new Set([...Object.values(bank.commands).flat(), ...(bank.none ?? [])].map(
+    (phrase) => (typeof phrase === 'string' ? phrase : phrase.phrase)
+))];
 for (const voice of VOICES) {
     for (const phrase of phrases) {
-        const source = `${cache}${voice.replace(/[^A-Za-z]+/g, '-')}/${createHash('sha256').update(phrase).digest('hex').slice(0, 16)}.wav`;
+        const hash = createHash('sha256').update(phrase).digest('hex').slice(0, 16);
+        const source = `${cache}${voice.replace(/[^A-Za-z]+/g, '-')}/${hash}.wav`;
         if (existsSync(source)) {
-            clips.push({'path': `commands/${voiceName(voice)}/${createHash('sha256').update(phrase).digest('hex').slice(0, 16)}.wav`, 'set': 'commands', voice, source, ...label(phrase)});
+            clips.push({'path': `commands/${voiceName(voice)}/${hash}.wav`, 'set': 'commands', voice, source, ...label(phrase)});
         }
     }
 }
@@ -84,7 +91,8 @@ for (const voice of VOICES) {
 for (const voice of DEV_VOICES) {
     for (const phrase of phrases) {
         const hash = createHash('sha256').update(phrase).digest('hex').slice(0, 16);
-        clips.push({'path': `commands-dev/${voiceName(voice)}/${hash}.wav`, 'set': 'commands-dev', voice, 'speak': phrase, ...label(phrase)});
+        const path = `commands-dev/${voiceName(voice)}/${hash}.wav`;
+        clips.push({path, 'set': 'commands-dev', voice, 'speak': phrase, ...label(phrase)});
     }
 }
 
@@ -110,6 +118,8 @@ await Promise.all(Array.from({'length': 8}, async () => {
         }
     }
 }));
-writeFileSync(`${outDir}/clips.jsonl`, `${clips.map(({speak, source, flac, ...clip}) => JSON.stringify(clip)).join('\n')}\n`);
+const lines = clips.map(({'speak': _speak, 'source': _source, 'flac': _flac, ...clip}) => JSON.stringify(clip));
+writeFileSync(`${outDir}/clips.jsonl`, `${lines.join('\n')}\n`);
 const count = (set) => clips.filter((clip) => clip.set === set).length;
-console.log(`${outDir}/clips.jsonl: general ${count('general')}, commands ${count('commands')}, commands-dev ${count('commands-dev')}, human ${count('human')}`);
+console.log(`${outDir}/clips.jsonl: general ${count('general')}, commands ${count('commands')}, ` +
+    `commands-dev ${count('commands-dev')}, human ${count('human')}`);

@@ -8,7 +8,7 @@ import test from 'node:test';
 
 // A tone (Hz) from a start sample to the end
 function tone(hz, length, start = 0) {
-    return Float32Array.from({length}, (_, ix) => (ix < start ? 0 : 0.5 * Math.sin(2 * Math.PI * hz * ix / SAMPLE_RATE)));
+    return Float32Array.from({length}, (_unused, ix) => (ix < start ? 0 : 0.5 * Math.sin(2 * Math.PI * hz * ix / SAMPLE_RATE)));
 }
 
 
@@ -35,9 +35,9 @@ test('logMel, a steady tone - each band at its mean', () => {
 
 test('logMel, a tone that begins - its band rises most', () => {
     const {frames, count} = logMel(tone(1000, 16000, 8000));
-    const rise = Array.from({'length': BANDS}, (_, band) => frames[(count - 1) * BANDS + band] - frames[band]);
+    const rise = Array.from({'length': BANDS}, (_unused, band) => frames[(count - 1) * BANDS + band] - frames[band]);
     const loudest = rise.indexOf(Math.max(...rise));
-    const centers = Array.from({'length': BANDS + 2}, (_, ix) => {
+    const centers = Array.from({'length': BANDS + 2}, (_unused, ix) => {
         const mel = (hz) => 2595 * Math.log10(1 + hz / 700);
         return 700 * (10 ** ((mel(60) + (mel(7600) - mel(60)) * ix / (BANDS + 1)) / 2595) - 1);
     });

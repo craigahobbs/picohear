@@ -14,10 +14,11 @@
 // The manifest, <out directory>/clips.jsonl - each line {"path", "id", "engine", "voice", "style", "split", "seconds",
 // "text", "phones"}: split is "train", "val" (held-out sentences, heard voices), or "val-voice" (held-out voices)
 
-import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
+import {existsSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {Buffer} from 'node:buffer';
 import {availableParallelism} from 'node:os';
+import {createHash} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import process from 'node:process';
 import {synthesize} from 'picovox';
@@ -33,7 +34,9 @@ const PHONON_VOICES = [
 ];
 const HELD_OUT_VOICES = new Set(['Bryony', 'Teddy']);
 const PICOVOX_VOICES = ['male', 'female', 'sarah', 'helen', 'amy', 'kate', 'grace', 'james', 'robert', 'michael', 'david', 'thomas'];
-const PICOVOX_STYLES = ['neutral', 'neutral', 'neutral', 'dialogue', 'exclaim', 'soft', 'happy', 'sad', 'angry', 'fearful', 'disgusted', 'shouting', 'whisper'];
+const PICOVOX_STYLES = [
+    'neutral', 'neutral', 'neutral', 'dialogue', 'exclaim', 'soft', 'happy', 'sad', 'angry', 'fearful', 'disgusted', 'shouting', 'whisper'
+];
 // macOS's English voices - its other engines' (Eloquence's and MacinTalk's, and two more of the Indian voices) - none
 // of them, nor another locale of one, in the test set (tools/testset.js); not the novelty voices (singing, effects)
 const MACOS_VOICES = [
@@ -141,7 +144,8 @@ async function macosSpeech(clip) {
     for (let attempt = 1; ; attempt += 1) {
         try {
             await new Promise((resolve, reject) => {
-                execFile('say', ['-v', clip.voice, '-o', `${clip.file}.tmp.wav`, '--data-format=LEI16@16000', clip.speak], {'timeout': 60000}, (error) => (error ? reject(error) : resolve()));
+                const args = ['-v', clip.voice, '-o', `${clip.file}.tmp.wav`, '--data-format=LEI16@16000', clip.speak];
+                execFile('say', args, {'timeout': 60000}, (error) => (error ? reject(error) : resolve()));
             });
             return wavSamples(readFileSync(`${clip.file}.tmp.wav`)).samples;
         } catch (error) {
@@ -156,7 +160,8 @@ async function macosSpeech(clip) {
 // A worker thread: speak PicoVox clips, and post each one's duration
 if (!isMainThread) {
     for (const clip of workerData.clips) {
-        const {samples} = await synthesize(clip.speak, {'voice': clip.voice, 'style': clip.style, 'rate': clip.rate, 'sampleRate': SAMPLE_RATE});
+        const options = {'voice': clip.voice, 'style': clip.style, 'rate': clip.rate, 'sampleRate': SAMPLE_RATE};
+        const {samples} = await synthesize(clip.speak, options);
         writeFileSync(clip.file, wavBytes(samples, SAMPLE_RATE));
         parentPort.postMessage({'id': clip.id, 'voice': clip.voice, 'seconds': samples.length / SAMPLE_RATE});
     }
@@ -170,7 +175,8 @@ if (!isMainThread) {
     const macosCount = option('macos', 0);
 
     // The sentences, in a fixed shuffled order (by id); 2% are held out (val) - a clip's sentence is its own
-    const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line)).sort((first, second) => (first.id < second.id ? -1 : 1));
+    const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line)).
+        sort((first, second) => (first.id < second.id ? -1 : 1));
     const heldOut = sentences.filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 === 0);
     const training = sentences.filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 !== 0);
     let trainNext = 0;
@@ -224,7 +230,8 @@ if (!isMainThread) {
         }
         for (const voice of PICOVOX_VOICES) {
             const rng = random(clips.length + 1);
-            addFragment('picovox', voice, PICOVOX_STYLES[Math.floor(rng() * PICOVOX_STYLES.length)], 0.8 + 0.5 * rng(), ix % 20 === 19 ? 'val' : 'train');
+            const style = PICOVOX_STYLES[Math.floor(rng() * PICOVOX_STYLES.length)];
+            addFragment('picovox', voice, style, 0.8 + 0.5 * rng(), ix % 20 === 19 ? 'val' : 'train');
         }
     }
 
@@ -258,8 +265,9 @@ if (!isMainThread) {
     };
     const picovoxMissing = missing.filter((clip) => clip.engine === 'picovox');
     const jobs = Math.max(1, availableParallelism() - 4);
-    const picovoxDone = Promise.all(Array.from({'length': jobs}, (_, index) => new Promise((resolve, reject) => {
-        const worker = new Worker(new URL(import.meta.url), {'workerData': {'clips': picovoxMissing.filter((_, ix) => ix % jobs === index)}});
+    const picovoxDone = Promise.all(Array.from({'length': jobs}, (_unused, index) => new Promise((resolve, reject) => {
+        const workerClips = picovoxMissing.filter((_clip, ix) => ix % jobs === index);
+        const worker = new Worker(new URL(import.meta.url), {'workerData': {'clips': workerClips}});
         worker.on('message', () => progress());
         worker.on('error', reject);
         worker.on('exit', resolve);
@@ -284,13 +292,13 @@ if (!isMainThread) {
     await Promise.all([picovoxDone, phononDone, macosDone]);
 
     // The manifest - each clip's duration from its file
-    const lines = clips.map((clip) => {
-        const bytes = readFileSync(clip.file);
+    const lines = clips.map(({file, 'speak': _speak, rate, ...clip}) => {
+        const bytes = readFileSync(file);
         seconds.set(clip.path, (bytes.length - 44) / 2 / SAMPLE_RATE);
-        const {file, speak, rate, ...rest} = clip;
-        return JSON.stringify({...rest, 'rate': Number(rate.toFixed(3)), 'seconds': Number(seconds.get(clip.path).toFixed(3))});
+        return JSON.stringify({...clip, 'rate': Number(rate.toFixed(3)), 'seconds': Number(seconds.get(clip.path).toFixed(3))});
     });
     writeFileSync(`${outDir}/clips.jsonl`, `${lines.join('\n')}\n`);
     const hours = (split) => clips.filter((clip) => clip.split === split).reduce((total, clip) => total + seconds.get(clip.path), 0) / 3600;
-    console.log(`${outDir}/clips.jsonl: train ${hours('train').toFixed(1)} h, val ${hours('val').toFixed(1)} h, val-voice ${hours('val-voice').toFixed(1)} h`);
+    console.log(`${outDir}/clips.jsonl: train ${hours('train').toFixed(1)} h, val ${hours('val').toFixed(1)} h, ` +
+        `val-voice ${hours('val-voice').toFixed(1)} h`);
 }

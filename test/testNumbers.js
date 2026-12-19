@@ -1,8 +1,8 @@
 // Licensed under the MIT License
 // https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
-import {numberWords} from 'picovox/lib/lexicon.js';
 import {strict as assert} from 'node:assert';
+import {numberWords} from 'picovox/lib/lexicon.js';
 import test from 'node:test';
 import {writtenText} from '../lib/numbers.js';
 

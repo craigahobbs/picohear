@@ -271,6 +271,9 @@ No - see runs A to M.
   A local LLM's everyday modern sentences (the decision above) are still to come - for the words books lack
 - 2026-12-18 - The network is deeper, not wider: 11 blocks of 384 channels, not 6 of 512 - the same size and speed,
   phone error people-dev 13.0% -> 11.2%, test-human word error 20.9% -> 19.1% (4 bits)
+- 2026-12-19 - The build is javascript-build's (Responsible Maintenance): make commit is the gate - the tests, lint
+  (lib/, test/, and tools/), the documentation, and 100% coverage. Its make clean removes build/, so the data moved to
+  downloads/data/ (DATA_DIR - hours of speech; make superclean removes it)
 
 
 ## Dead ends
