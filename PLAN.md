@@ -209,6 +209,14 @@ further into the padding before the speech. The phrases' weight, swept again wit
 Kept: RWD-q4 is the package's network (0.91 MB with brotli, as RW-q4). tools/hear.js still hears without a lead-in -
 it understates a deep network's commands; measure commands end to end, too.
 
+Deeper still (run RWE, 2026-12-19): 16 blocks of 320 channels (dilations 1, 2, 4 repeating; 1.82M weights), 145 frames
+of context, the same speed. Phone error people-dev 10.9% (RWD 11.2%); 4 bits (RWE-q4) 10.9% (RWD-q4 11.4%). Dev:
+people-dev word error 18.7% -> 18.0%; commands-dev end to end 94.0% -> 93.6%, none acted 3 and 3 of 512. Test, once:
+test-human 19.1% -> 18.5%; test-commands end to end 92.0% -> 92.3%, but none acted 2 -> 6 of 512 - five "hmm", heard
+as "home" or "2". voice-commands' dev cases agreed: 92.1% correct either way, none acted 2 -> 6 of 512 (five "hmm",
+three with a question open) - over the site's 1%, so its validation fails. Not kept: depth's gain is leveling off at
+this size (13.0% -> 11.2% -> 10.9%), and "hmm" heard as a command is worse than a little more general word error.
+
 Quantization-aware fine-tuning (train.py --init <best.pt> --bits 4): the weights' forward values quantized as the export
 stores them, their gradients straight through - its 4-bit export matches its float network to 1e-3. Next: fine-tune R
 and RW, and measure.
