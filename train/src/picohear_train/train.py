@@ -1,12 +1,14 @@
 # Licensed under the MIT License
 # https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
-# The training: CTC on the phones of the synthetic speech, augmented (augment.py), with SpecAugment's masks - and after
-# each epoch, the phone error rate (greedy CTC decoding) on held-out sentences (val), held-out voices (val-voice), and the
-# test sets' unseen voices (general sentences and bank commands). The best epoch by val-voice is kept (best.pt) - the
-# test sets choose nothing.
-#
-#     python -m picohear_train.train <speech clips.jsonl> <test clips.jsonl> <run directory> [--epochs N] [--channels C]
+"""
+The training: CTC on the phones of the synthetic speech, augmented (augment.py), with SpecAugment's masks - and after
+each epoch, the phone error rate (greedy CTC decoding) on held-out sentences (val), held-out voices (val-voice), and the
+test sets' unseen voices (general sentences and bank commands). The best epoch by val-voice (or with --people,
+people-dev) is kept (best.pt) - the test sets choose nothing.
+
+    python -m picohear_train.train <speech clips.jsonl> <test clips.jsonl> <run directory> [--epochs N] [--channels C]
+"""
 
 import argparse
 import json
@@ -15,8 +17,9 @@ import os
 import time
 
 import torch
-import torch.nn.functional as functional
+from torch.nn import functional
 
+from . import training_device
 from .augment import augment, warp_banks
 from .data import CLASSES, batches, load_clips, padded_length
 from .features import filterbank, log_mel, smoothing
@@ -82,26 +85,39 @@ def phone_error_rate(model, clips, bank, smooth, device):
     return errors / total
 
 
+# The device's random generator state - the GPU's (MPS) has its own, which a resumed run restores; the CPU's is saved
+# apart (torch.get_rng_state)
+def device_rng_state(device):
+    return torch.mps.get_rng_state() if device.type == 'mps' else None
+
+
+def set_device_rng_state(device, state):
+    if device.type == 'mps':
+        torch.mps.set_rng_state(state)
+
+
 # Main
-def main():
-    parser = argparse.ArgumentParser()
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog='python -m picohear_train.train')
     parser.add_argument('speech')
     parser.add_argument('test')
     parser.add_argument('run')
     parser.add_argument('--epochs', type=int, default=30)
     parser.add_argument('--channels', type=int, default=256)
-    parser.add_argument('--dilations', default=','.join(map(str, DILATIONS)), help="the blocks' dilations (comma-separated - one block each)")
+    parser.add_argument('--dilations', default=','.join(map(str, DILATIONS)),
+                        help="the blocks' dilations (comma-separated - one block each)")
     parser.add_argument('--rate', type=float, default=0.002)
     parser.add_argument('--dropout', type=float, default=0)
     parser.add_argument('--cepstra', type=int, default=0, help='keep this many cepstral coefficients (0: no smoothing)')
-    parser.add_argument('--people', help="people's speech (tools/people.js's manifest) - its train split trained on, its dev split choosing the best epoch")
+    parser.add_argument('--people', help="people's speech (tools/people.js's manifest) - its train split trained on, "
+                        'its dev split choosing the best epoch')
     parser.add_argument('--synthetic', type=int, default=1, help='train on the synthetic speech (0: people only)')
     parser.add_argument('--resume', action='store_true', help="go on from the run's last epoch (its last.pt)")
     parser.add_argument('--init', help="start from a trained model's weights (a best.pt - its channels, too)")
     parser.add_argument('--bits', type=int, help='train the weights quantized to this many bits (export.py --bits)')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     os.makedirs(args.run, exist_ok=True)
-    device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
+    device = training_device()
     torch.manual_seed(1)
     generator = torch.Generator().manual_seed(1)
 
@@ -137,7 +153,11 @@ def main():
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.rate, weight_decay=0.01)
     steps_per_epoch = len(batches(train, 300, 96, 0))
     total_steps = args.epochs * steps_per_epoch
-    schedule = lambda step: min(1, (step + 1) / steps_per_epoch) * (0.01 + 0.99 * 0.5 * (1 + math.cos(math.pi * min(1, step / total_steps))))
+
+    # The learning rate's share at a step
+    def schedule(step):
+        return min(1, (step + 1) / steps_per_epoch) * (0.01 + 0.99 * 0.5 * (1 + math.cos(math.pi * min(1, step / total_steps))))
+
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, schedule)
     banks = warp_banks(device)
     bank = filterbank().to(device)
@@ -155,8 +175,7 @@ def main():
         scheduler.load_state_dict(last['scheduler'])
         generator.set_state(last['generator'])
         torch.set_rng_state(last['cpu_rng'])
-        if device.type == 'mps':
-            torch.mps.set_rng_state(last['mps_rng'])
+        set_device_rng_state(device, last['mps_rng'])
         best = last['best']
         first = last['epoch'] + 1
         print(f'resumed after epoch {last["epoch"]}', flush=True)
@@ -173,7 +192,9 @@ def main():
             log_probs = model(frames, counts)
             labels = torch.tensor([label for ix in indexes for label in train[ix]['labels']], dtype=torch.long)
             label_lengths = torch.tensor([len(train[ix]['labels']) for ix in indexes], dtype=torch.long)
-            loss = functional.ctc_loss(log_probs.transpose(0, 1).cpu(), labels, output_frames(counts).cpu(), label_lengths, zero_infinity=True)
+            loss = functional.ctc_loss(
+                log_probs.transpose(0, 1).cpu(), labels, output_frames(counts).cpu(), label_lengths, zero_infinity=True
+            )
             optimizer.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -188,11 +209,13 @@ def main():
               f' ({entry["seconds"]:.0f} s)', flush=True)
         if best is None or rates[select] < best:
             best = rates[select]
-            torch.save({'model': plain_state(model), 'channels': args.channels, 'dilations': dilations, 'cepstra': args.cepstra, 'epoch': epoch}, os.path.join(args.run, 'best.pt'))
+            torch.save({
+                'model': plain_state(model), 'channels': args.channels, 'dilations': dilations, 'cepstra': args.cepstra, 'epoch': epoch
+            }, os.path.join(args.run, 'best.pt'))
         torch.save({
             'model': model.state_dict(), 'optimizer': optimizer.state_dict(), 'scheduler': scheduler.state_dict(), 'epoch': epoch,
             'best': best, 'generator': generator.get_state(), 'cpu_rng': torch.get_rng_state(),
-            'mps_rng': torch.mps.get_rng_state() if device.type == 'mps' else None
+            'mps_rng': device_rng_state(device)
         }, f'{last_path}.tmp')
         os.replace(f'{last_path}.tmp', last_path)
 

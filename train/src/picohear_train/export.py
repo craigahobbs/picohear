@@ -1,20 +1,22 @@
 # Licensed under the MIT License
 # https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
-# Export a trained model for lib/model.js: batch norm folded into the convolution before it (a scale and a bias per
-# channel), in a safetensors file (an 8-byte header size, a JSON header, then the tensors) - its metadata the network's
-# shape. With --check, also a parity file: a clip's log-mel frames and phone log-probabilities as PyTorch computes them
-# (unquantized), for lib/model.js's test.
-#
-# The weights are float32, or with --bits, quantized: each output channel's weights (a row - the first dimension), in
-# groups of 32 (the last may be short), are a float16 scale per group and a signed integer per weight (from
-# -(2^(bits-1) - 1) to 2^(bits-1) - 1) - the weight is their product. A quantized weight is two
-# tensors, <name> (U8 - the integers plus 2^(bits-1) - 1, packed: integer i is bits i * bits to (i + 1) * bits, least
-# significant first) and <name>.scales (F16); the metadata has the bits and the weights' shapes (JSON). The biases stay
-# float32. Each group's scale is the one, of its largest weight over 2^(bits-1) - 1 times 0.5 to 1, that best fits it
-# (least squared error).
-#
-#     python -m picohear_train.export <model.pt> <out.safetensors> [--bits <3-8>] [--check <clip.wav> <check.json>]
+"""
+Export a trained model for lib/model.js: batch norm folded into the convolution before it (a scale and a bias per
+channel), in a safetensors file (an 8-byte header size, a JSON header, then the tensors) - its metadata the network's
+shape. With --check, also a parity file: a clip's log-mel frames and phone log-probabilities as PyTorch computes them
+(unquantized), for lib/model.js's test.
+
+The weights are float32, or with --bits, quantized: each output channel's weights (a row - the first dimension), in
+groups of 32 (the last may be short), are a float16 scale per group and a signed integer per weight (from
+-(2^(bits-1) - 1) to 2^(bits-1) - 1) - the weight is their product. A quantized weight is two
+tensors, <name> (U8 - the integers plus 2^(bits-1) - 1, packed: integer i is bits i * bits to (i + 1) * bits, least
+significant first) and <name>.scales (F16); the metadata has the bits and the weights' shapes (JSON). The biases stay
+float32. Each group's scale is the one, of its largest weight over 2^(bits-1) - 1 times 0.5 to 1, that best fits it
+(least squared error).
+
+    python -m picohear_train.export <model.pt> <out.safetensors> [--bits <3-8>] [--check <clip.wav> <check.json>]
+"""
 
 import argparse
 import json
@@ -116,13 +118,13 @@ def write_safetensors(path, arrays, metadata):
 
 
 # Main
-def main():
-    parser = argparse.ArgumentParser()
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog='python -m picohear_train.export')
     parser.add_argument('model')
     parser.add_argument('out')
     parser.add_argument('--bits', type=int, choices=range(3, 9), help='quantize the weights to this many bits')
     parser.add_argument('--check', nargs=2, metavar=('WAV', 'JSON'))
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     state = torch.load(args.model, map_location='cpu')
     if state.get('cepstra', 0):
         raise ValueError('cepstral smoothing is not exported')
@@ -150,7 +152,9 @@ def main():
             frames, counts = log_mel(audio, lengths, filterbank())
             log_probs = model(frames, counts)
         with open(args.check[1], 'w', encoding='utf-8') as file:
-            json.dump({'wav': args.check[0], 'frames': frames[0].T.numpy().round(5).tolist(), 'logProbs': log_probs[0].numpy().round(5).tolist()}, file)
+            json.dump({
+                'wav': args.check[0], 'frames': frames[0].T.numpy().round(5).tolist(), 'logProbs': log_probs[0].numpy().round(5).tolist()
+            }, file)
         print(f'{args.check[1]}: {frames.shape[2]} frames, {log_probs.shape[1]} outputs')
 
 

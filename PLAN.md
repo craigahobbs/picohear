@@ -274,6 +274,9 @@ No - see runs A to M.
 - 2026-12-19 - The build is javascript-build's (Responsible Maintenance): make commit is the gate - the tests, lint
   (lib/, test/, and tools/), the documentation, and 100% coverage. Its make clean removes build/, so the data moved to
   downloads/data/ (DATA_DIR - hours of speech; make superclean removes it)
+- 2026-12-19 - The training (train/) is a python-build package: unit tests (CPU, tiny clips and network - under a
+  second), pylint, and 100% branch coverage, in make commit's gate. Its modules' outputs are unchanged (the training,
+  resumed and quantized, the export, the outputs, and the evaluation - byte-identical on the tests' data)
 
 
 ## Dead ends

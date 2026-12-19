@@ -1,9 +1,11 @@
 # Licensed under the MIT License
 # https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
-# The network: log-mel frames (BANDS x frames, every 10 ms) to phone scores every 20 ms - a strided convolution, then
-# residual blocks of a depthwise convolution over time (each channel's own filter: how a feature moves) and a pointwise
-# one (the channels mixed: which features go together), dilated to see about a second, then the phone scores.
+"""
+The network: log-mel frames (BANDS x frames, every 10 ms) to phone scores every 20 ms - a strided convolution, then
+residual blocks of a depthwise convolution over time (each channel's own filter: how a feature moves) and a pointwise
+one (the channels mixed: which features go together), dilated to see about a second, then the phone scores.
+"""
 
 import torch
 from torch import nn
@@ -15,7 +17,8 @@ from .features import BANDS
 # Batch norm over a batch's real frames - not the padding past each utterance's end
 class MaskedNorm(nn.BatchNorm1d):
 
-    def forward(self, frames, mask):
+    # (its mask is an argument BatchNorm1d's forward doesn't have)
+    def forward(self, frames, mask):  # pylint: disable=arguments-differ
         if not self.training:
             return super().forward(frames)
         count = mask.sum()
@@ -33,7 +36,8 @@ class Block(nn.Module):
 
     def __init__(self, channels, kernel, dilation, dropout):
         super().__init__()
-        self.depthwise = nn.Conv1d(channels, channels, kernel, padding=dilation * (kernel - 1) // 2, dilation=dilation, groups=channels, bias=False)
+        padding = dilation * (kernel - 1) // 2
+        self.depthwise = nn.Conv1d(channels, channels, kernel, padding=padding, dilation=dilation, groups=channels, bias=False)
         self.pointwise = nn.Conv1d(channels, channels, 1, bias=False)
         self.norm = MaskedNorm(channels)
         self.dropout = nn.Dropout(dropout)

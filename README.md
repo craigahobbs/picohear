@@ -1,5 +1,7 @@
 # PicoHear
 
+[![Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/badge.svg)](https://craigahobbs.github.io/responsible-maintenance/)
+
 PicoHear is speech recognition in pure JavaScript, its model about two megabytes (1.4 MB compressed): a small network
 hears phones, and a word list, a language model, and a decoder turn them into text - numbers as digits ("transfer 100
 dollars"). No dependencies, no server, no WebAssembly. It's meant for a site you talk to: its commands, expected
@@ -38,10 +40,12 @@ language model (`lib/words.js`), the decoder (`lib/decoder.js`), and the written
 
 ## Development
 
-PicoHear is developed using [javascript-build](https://github.com/craigahobbs/javascript-build#readme):
+PicoHear is developed using [javascript-build](https://github.com/craigahobbs/javascript-build#readme); its training
+(`train/`, the Python package `picohear_train`) is developed using
+[python-build](https://github.com/craigahobbs/python-build#readme):
 
 ```sh
-make commit                         # tests, lint, docs, 100% coverage
+make commit                         # tests, lint, docs, 100% coverage - and the training package's gate
 ```
 
 The model's data, training, and export (macOS - `say` and `afconvert`; PyTorch on Apple silicon):

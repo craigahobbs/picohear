@@ -1,7 +1,9 @@
 # Licensed under the MIT License
 # https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
-# The clips - their manifests (tools/speech.js, tools/testset.js), their 16 kHz audio, and their phones - and batches
+"""
+The clips - their manifests (tools/speech.js, tools/testset.js), their 16 kHz audio, and their phones - and batches
+"""
 
 import json
 import os

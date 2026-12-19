@@ -23,14 +23,24 @@ include Makefile.base
 LINT_ARGS := $(LINT_ARGS) tools/
 
 
+# The training package (train/ - a python-build package, picohear_train): make commit runs its gate too (its unit tests,
+# pylint, and 100% branch coverage), and make clean and superclean clean it
+.PHONY: commit-train
+commit: commit-train
+commit-train:
+	$(MAKE) -C train commit
+
+
 # make clean removes build/ (javascript-build's) and the downloaded javascript-build files
 clean:
 	rm -rf Makefile.base jsdoc.json
+	$(MAKE) -C train clean
 
 
 # make superclean also removes the downloads (downloads/ - the pinned books, LibriSpeech, and the data)
 superclean:
 	rm -rf downloads
+	$(MAKE) -C train superclean
 
 
 # make help - javascript-build's usage, and the data and the training

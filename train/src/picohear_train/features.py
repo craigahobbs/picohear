@@ -1,10 +1,12 @@
 # Licensed under the MIT License
 # https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
-# The front end: 16 kHz audio to log-mel frames - 32 ms (512-sample) Hann windows every 10 ms (the first window at the
-# first sample, a frame for each window that fits - no padding, so a stream computes the same frames), 80 mel bands from
-# 60 to 7600 Hz,
-# each band's mean over the utterance removed (a microphone's or room's fixed coloring is a constant in the log spectrum)
+"""
+The front end: 16 kHz audio to log-mel frames - 32 ms (512-sample) Hann windows every 10 ms (the first window at the
+first sample, a frame for each window that fits - no padding, so a stream computes the same frames), 80 mel bands from
+60 to 7600 Hz, each band's mean over the utterance removed (a microphone's or room's fixed coloring is a constant in the
+log spectrum)
+"""
 
 import math
 

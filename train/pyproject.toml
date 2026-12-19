@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "picohear-train"
+version = "0.1.0"
+description = "PicoHear's training pipeline - the phone network of the picohear npm package"
+license = "MIT"
+authors = [
+    {name = "Craig A. Hobbs", email = "craigahobbs@gmail.com"}
+]
+requires-python = ">=3.12"
+# The training environment's packages, pinned as requirements.txt pins them (a unit test checks they match) - the unit
+# tests run with exactly the training's versions
+dependencies = [
+    "numpy == 2.5.5",
+    "torch == 2.15.0"
+]
+
+[project.urls]
+Homepage = "https://github.com/craigahobbs/picohear"
+
+[tool.setuptools]
+include-package-data = false
+package-dir = {"" = "src"}
+packages = ["picohear_train"]

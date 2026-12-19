@@ -20,8 +20,9 @@ there when it happens).
   macOS voices), `people.js` (LibriSpeech), `testset.js` (the test sets), `words.js` (the word file), and the
   measurements - `hear.js` (the package's outputs for a set), `wer.js`, `commands.js` (with `site.js` -
   voice-commands' bank site, compiled by its compiler: the commands and the site's phrase model)
-- `train/` - the training, the Python package `picohear_train` (`train/src/picohear_train/__init__.py` documents each
-  module), run in `build/venv-train` (`make build/venv-train.build` - PyTorch and numpy); its data in `train/data/`
+- `train/` - the training, the python-build package `picohear_train` (`train/src/picohear_train/__init__.py` documents
+  each module; its unit tests in `train/src/tests/`), run in `build/venv-train` (`make build/venv-train.build` - PyTorch
+  and numpy); its data in `train/data/`
 - `build/` - gitignored: the environment, the runs, and the outputs (`make clean` removes it)
 - `downloads/` - gitignored: the pinned books, LibriSpeech (its audio, and its language model text), and the data
   (`downloads/data/` - `DATA_DIR`; hours of speech, so `make clean` keeps it - `make superclean` removes it)
@@ -35,7 +36,27 @@ simplifying code, or preparing a release:
 [https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md).
 
 `make commit` is the gate - the tests, lint (`lib/`, `test/`, and `tools/`), the documentation, and 100% coverage of
-`lib/` and `test/`.
+`lib/` and `test/` - and the training package's (`make -C train commit`).
+
+## python-build (train/)
+
+`train/` is a [python-build](https://github.com/craigahobbs/python-build#readme) package (its unit tests in
+`train/src/tests/`): unittest with `-W error`, pylint, and 100% branch coverage. Its tests run on the CPU, fast, with
+no data: tiny clips and manifests, and a tiny network (`tests/helpers.py`). Its dependencies (`pyproject.toml`) are
+pinned as `train/requirements.txt` pins the training's (a unit test checks they match). The training's modules each have
+a `main(argv)` and choose their device with `training_device()` (MPS or the CPU) - the tests run them on the CPU.
+
+Read the python-build skill before running its tests, lint, or coverage, changing `train/Makefile`, adding or upgrading
+a dependency, optimizing or simplifying code, or preparing a release:
+[`../python-build/SKILL.md`](../python-build/SKILL.md) if that file exists, otherwise
+[https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/python-build/main/SKILL.md).
+
+## Responsible Maintenance
+
+This project follows [Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/): 100% unit test
+coverage, minimal total dependencies, pedantic static analysis, and no unused code. The javascript-build and
+python-build skills say how each is carried out here. After a meaningful code change, run their profile-guided
+optimization loop and then their simplification loop.
 
 ## The pipeline
 

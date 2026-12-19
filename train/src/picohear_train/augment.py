@@ -1,17 +1,19 @@
 # Licensed under the MIT License
 # https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
-# The training speech's variation, generated on the GPU a batch at a time - what a voice, room, and microphone do to
-# speech that the synthetic voices don't:
-#
-# - speed - 0.85 to 1.15 (pitch and tempo together, as a faster talker or a smaller speaker)
-# - silence - 0 to 0.6 s before and after (a voice detector's lead-in and end-of-speech wait)
-# - other talkers - a fifth: another clip of the batch underneath, 10 to 30 dB down (babble, a TV)
-# - reverb - half the clips: a synthetic room (RT60 0.1 to 0.7 s, direct-to-reverberant ratio -3 to 15 dB)
-# - noise - white, pink, or brown: half the clips at 5 to 40 dB SNR, the rest a microphone's floor (45 to 70 dB)
-# - the microphone's band - a third: a low-pass at 3.4 to 7 kHz (a phone or a cheap microphone); a third: a high-pass at
-#   100 to 300 Hz
-# - vocal tract length - the mel bands' edges scaled 0.88 to 1.12 (features.filterbank)
+"""
+The training speech's variation, generated on the GPU a batch at a time - what a voice, room, and microphone do to
+speech that the synthetic voices don't:
+
+- speed - 0.85 to 1.15 (pitch and tempo together, as a faster talker or a smaller speaker)
+- silence - 0 to 0.6 s before and after (a voice detector's lead-in and end-of-speech wait)
+- other talkers - a fifth: another clip of the batch underneath, 10 to 30 dB down (babble, a TV)
+- reverb - half the clips: a synthetic room (RT60 0.1 to 0.7 s, direct-to-reverberant ratio -3 to 15 dB)
+- noise - white, pink, or brown: half the clips at 5 to 40 dB SNR, the rest a microphone's floor (45 to 70 dB)
+- the microphone's band - a third: a low-pass at 3.4 to 7 kHz (a phone or a cheap microphone); a third: a high-pass at
+  100 to 300 Hz
+- vocal tract length - the mel bands' edges scaled 0.88 to 1.12 (features.filterbank)
+"""
 
 import math
 
@@ -33,8 +35,13 @@ def warp_banks(device):
 def augment(audio, lengths, banks, generator):
     device = audio.device
     batch = audio.shape[0]
-    uniform = lambda low, high: (low + (high - low) * torch.rand(batch, generator=generator)).to(device)
-    chance = lambda probability: (torch.rand(batch, generator=generator) < probability).float().to(device)
+
+    # Each item's uniform random number from low to high, and whether each item's chance (a probability) comes up
+    def uniform(low, high):
+        return (low + (high - low) * torch.rand(batch, generator=generator)).to(device)
+
+    def chance(probability):
+        return (torch.rand(batch, generator=generator) < probability).float().to(device)
 
     # Speed and silence: each item's sample j is its speech at (j - before) * speed, linearly interpolated
     speed = uniform(0.85, 1.15)
