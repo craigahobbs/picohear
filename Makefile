@@ -72,7 +72,7 @@ export: build/venv-train.build
 	$(TRAIN_PYTHON) -m picohear_train.export $(TRAIN_DIR)/quantized/best.pt model/picohear.safetensors --bits $(BITS)
 
 words: model/words.bin
-model/words.bin: build/data/sentences.jsonl tools/words.js tools/fillers.js lib/words.js lib/decoder.js | node_modules
+model/words.bin: build/data/sentences.jsonl tools/words.js tools/fillers.js tools/librispeech.js lib/words.js lib/decoder.js | node_modules
 	node tools/words.js build/data/sentences.jsonl $@
 
 

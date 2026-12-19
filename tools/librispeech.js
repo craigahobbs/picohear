@@ -3,7 +3,8 @@
 
 // LibriSpeech (https://www.openslr.org/12 - people reading LibriVox's audiobooks, CC BY 4.0): its subsets, downloaded
 // (downloads/librispeech/), checked by their SHA-256, and unpacked; their utterances; and an utterance's FLAC as a 16
-// kHz WAV file (afconvert - macOS only). Each clip is labeled as the training speech is (PicoVox's G2P).
+// kHz WAV file (afconvert - macOS only). Each clip is labeled as the training speech is (PicoVox's G2P). And its
+// language model text (https://www.openslr.org/11 - public domain), downloaded and checked the same way.
 
 import {createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -12,12 +13,13 @@ import {loadG2p} from 'picovox/lib/g2p.js';
 import {setPronouncer, textToPhrases} from 'picovox/lib/lexicon.js';
 import {speechText} from 'picovox/lib/sentences.js';
 
-const MIRROR = 'https://openslr.elda.org/resources/12';
+const MIRROR = 'https://openslr.elda.org/resources';
 const SUBSETS = {
     'test-clean': '39fde525e59672dc6d1551919b1478f724438a95aa55f874b576be21967e6c23',
     'dev-clean': '76f87d090650617fca0cac8f88b9416e0ebf80350acb97b343a85fa903728ab3',
     'train-clean-100': 'd4ddd1d5a6ab303066f14971d768ee43278a5f2a0aa43dc716b0e64ecbbbf6e2'
 };
+const LM_TEXT_SHA256 = '927d47656638c2ca93566640e56bcbeb2aa4ca237b8490fe1eff7d6e610a53c7';
 const root = new URL('..', import.meta.url).pathname;
 const {g2pModel} = await import('picovox/lib/models/g2pModel.js');
 setPronouncer(await loadG2p(g2pModel));
@@ -53,6 +55,32 @@ export function run(command, args, timeout) {
 }
 
 
+// A download (downloads/librispeech/<name>) - fetched if missing, then checked by its SHA-256
+async function download(url, name, sha256) {
+    const directory = `${root}downloads/librispeech`;
+    const path = `${directory}/${name}`;
+    mkdirSync(directory, {'recursive': true});
+    if (!existsSync(path)) {
+        console.log(`downloading ${url}`);
+        const response = await fetch(url);
+        if (!response.ok) {
+            throw new Error(`${url}: ${response.status}`);
+        }
+        writeFileSync(`${path}.tmp`, Buffer.from(await response.arrayBuffer()));
+        renameSync(`${path}.tmp`, path);
+    }
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(path)) {
+        hash.update(chunk);
+    }
+    const digest = hash.digest('hex');
+    if (digest !== sha256) {
+        throw new Error(`${path}: SHA-256 ${digest}, not ${sha256}`);
+    }
+    return path;
+}
+
+
 /**
  * A LibriSpeech subset's utterances - downloaded, checked, and unpacked as needed
  *
@@ -61,39 +89,33 @@ export function run(command, args, timeout) {
  */
 export async function utterances(subset) {
     const directory = `${root}downloads/librispeech`;
-    const archive = `${directory}/${subset}.tar.gz`;
-    mkdirSync(directory, {'recursive': true});
-    if (!existsSync(archive)) {
-        console.log(`downloading ${MIRROR}/${subset}.tar.gz`);
-        const response = await fetch(`${MIRROR}/${subset}.tar.gz`);
-        if (!response.ok) {
-            throw new Error(`${MIRROR}/${subset}.tar.gz: ${response.status}`);
-        }
-        writeFileSync(`${archive}.tmp`, Buffer.from(await response.arrayBuffer()));
-        renameSync(`${archive}.tmp`, archive);
-    }
     const unpacked = `${directory}/LibriSpeech/${subset}`;
     if (!existsSync(unpacked)) {
-        const hash = createHash('sha256');
-        for await (const chunk of createReadStream(archive)) {
-            hash.update(chunk);
-        }
-        const digest = hash.digest('hex');
-        if (digest !== SUBSETS[subset]) {
-            throw new Error(`${archive}: SHA-256 ${digest}, not ${SUBSETS[subset]}`);
-        }
+        const archive = await download(`${MIRROR}/12/${subset}.tar.gz`, `${subset}.tar.gz`, SUBSETS[subset]);
         await run('tar', ['-xzf', archive, '-C', directory], 1800000);
     }
     const out = [];
     for (const speaker of readdirSync(unpacked).sort()) {
         for (const chapter of readdirSync(`${unpacked}/${speaker}`).sort()) {
-            for (const line of readFileSync(`${unpacked}/${speaker}/${chapter}/${speaker}-${chapter}.trans.txt`, 'utf8').trim().split('\n')) {
+            const transcript = `${unpacked}/${speaker}/${chapter}/${speaker}-${chapter}.trans.txt`;
+            for (const line of readFileSync(transcript, 'utf8').trim().split('\n')) {
                 const [id, ...words] = line.split(' ');
                 out.push({speaker, id, 'flac': `${unpacked}/${speaker}/${chapter}/${id}.flac`, 'text': words.join(' ').toLowerCase()});
             }
         }
     }
     return out;
+}
+
+
+/**
+ * LibriSpeech's language model text: 14,500 public domain books (those LibriSpeech's dev and test sets read left out),
+ * normalized - a sentence a line, uppercase, numbers in words - 40 million lines, 803 million words, sorted
+ *
+ * @returns {Promise<string>} The path of its gzipped text, downloaded and checked
+ */
+export function lmText() {
+    return download(`${MIRROR}/11/librispeech-lm-norm.txt.gz`, 'librispeech-lm-norm.txt.gz', LM_TEXT_SHA256);
 }
 
 

@@ -1,25 +1,31 @@
 // Licensed under the MIT License
 // https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
-// The words: a word list, each word's phones, and a word language model - from text in spoken form (tools/corpus.js's
-// sentences: lowercase words, each word's phones as PicoVox's front end says them). The held-out sentences (tools/speech.js's
-// "val") are left out.
+// The words: a word list, each word's phones, and a word language model - from text in spoken form: tools/corpus.js's
+// sentences (lowercase words, each word's phones as PicoVox's front end says them - the held-out sentences,
+// tools/speech.js's "val", left out), and every 40th line of LibriSpeech's language model text (tools/librispeech.js's
+// lmText - 20 million words of books).
 //
-//     node tools/words.js <sentences.jsonl> <words.bin> [--min-count=1]
+//     node tools/words.js <sentences.jsonl> <words.bin> [--every=40] [--vocabulary=40000] [--pairs=120000]
 //
-// A site's expected phrases (PicoHear.expect's phrase model) add their words when the site loads (lib/words.js's
-// addWords). The filler sounds (tools/fillers.js) the corpus lacks are added here.
+// The word list is the text's most common words, each with the corpus's most common phones for it - or, for a word the
+// corpus lacks, PicoVox's G2P of the word alone (a word it says as other words is left out). A site's expected phrases
+// (PicoHear.expect's phrase model) add their words when the site loads (lib/words.js's addWords). The filler sounds
+// (tools/fillers.js) the text lacks are added here.
 //
 // The language model is an interpolated Kneser-Ney bigram (discount 0.75): a seen pair's probability is its discounted
 // count plus a share of the word's "continuation" probability (how many words it follows); an unseen pair's is that
-// share alone. Pairs seen fewer than --min-count times are left out (pruned), and their context's backoff renormalized:
-// the probability left over by the kept pairs, over the continuation probability of the words not kept. The word file
-// is lib/words.js's.
+// share alone. Pairs with a word not in the list are not counted. The pairs that most change the model are kept (their
+// weighted difference: the count times the log of the pair's probability over its backoff estimate), and each context's
+// backoff renormalized: the probability left over by the kept pairs, over the continuation probability of the words not
+// kept. The word file is lib/words.js's.
 
-import {readFileSync, writeFileSync} from 'node:fs';
 import {addWords, encodeWords} from '../lib/words.js';
+import {createReadStream, readFileSync, writeFileSync} from 'node:fs';
+import {label, lmText} from './librispeech.js';
 import {FILLERS} from './fillers.js';
-import {label} from './librispeech.js';
+import {createGunzip} from 'node:zlib';
+import {createInterface} from 'node:readline';
 import process from 'node:process';
 
 const DISCOUNT = 0.75;
@@ -27,40 +33,81 @@ const DISCOUNT = 0.75;
 
 // Main
 const args = process.argv.slice(2);
+const option = (name, fallback) => Number(args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
 const [sentencesPath, outPath] = args.filter((arg) => !arg.startsWith('--'));
-const minCount = Number(args.find((arg) => arg.startsWith('--min-count='))?.slice(12) ?? 1);
-const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
-    .filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 !== 0);
+const every = option('every', 40);
+const vocabulary = option('vocabulary', 40000);
+const keepPairs = option('pairs', 120000);
 
-// Each word's count and its most common phones
-const counts = new Map();
+// The corpus's sentences (the held-out ones left out), and each word's labels
+const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+    .filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 !== 0)
+    .map((sentence) => ({'words': sentence.text.split(' '), 'phones': sentence.phones.split(' | ')}));
 const pronunciations = new Map();
 for (const sentence of sentences) {
-    const words = sentence.text.split(' ');
-    const phones = sentence.phones.split(' | ');
-    for (const [ix, word] of words.entries()) {
-        counts.set(word, (counts.get(word) ?? 0) + 1);
+    for (const [ix, word] of sentence.words.entries()) {
         const forms = pronunciations.get(word) ?? new Map();
-        forms.set(phones[ix], (forms.get(phones[ix]) ?? 0) + 1);
+        forms.set(sentence.phones[ix], (forms.get(sentence.phones[ix]) ?? 0) + 1);
         pronunciations.set(word, forms);
     }
 }
-const words = [...counts.keys()].sort((first, second) => counts.get(second) - counts.get(first) || (first < second ? -1 : 1));
-const phones = words.map((word) => [...pronunciations.get(word).entries()].sort((first, second) => second[1] - first[1])[0][0]);
 
+// Each sentence's words: the corpus's, then the language model text's every k-th line (its first line is empty - read
+// again on each call)
+const textPath = await lmText();
+async function eachSentence(callback) {
+    for (const sentence of sentences) {
+        callback(sentence.words);
+    }
+    let lineNumber = 0;
+    for await (const line of createInterface({'input': createReadStream(textPath).pipe(createGunzip())})) {
+        if (lineNumber % every === 0 && line !== '') {
+            callback(line.toLowerCase().split(' '));
+        }
+        lineNumber += 1;
+    }
+}
+
+// The word list: the most common words, each labeled
+const counts = new Map();
+let sentenceCount = 0;
+let wordCount = 0;
+await eachSentence((words) => {
+    sentenceCount += 1;
+    wordCount += words.length;
+    for (const word of words) {
+        counts.set(word, (counts.get(word) ?? 0) + 1);
+    }
+});
+const words = [];
+const phones = [];
+const byCount = (first, second) => counts.get(second) - counts.get(first) || (first < second ? -1 : 1);
+for (const word of [...counts.keys()].sort(byCount)) {
+    if (words.length === vocabulary) {
+        break;
+    }
+    const forms = pronunciations.get(word);
+    const labeled = forms ? {'text': word, 'phones': [...forms.entries()].sort((first, second) => second[1] - first[1])[0][0]} : label(word);
+    if (labeled.text === word) {
+        words.push(word);
+        phones.push(labeled.phones);
+    }
+}
 const index = new Map(words.map((word, ix) => [word, ix]));
 
 // The bigram counts
 const boundary = words.length;
 const pairs = new Map();
-for (const sentence of sentences) {
-    const ids = [boundary, ...sentence.text.split(' ').map((word) => index.get(word)), boundary];
+await eachSentence((sentenceWords) => {
+    const ids = [boundary, ...sentenceWords.map((word) => index.get(word)), boundary];
     for (let ix = 1; ix < ids.length; ix += 1) {
-        const following = pairs.get(ids[ix - 1]) ?? new Map();
-        following.set(ids[ix], (following.get(ids[ix]) ?? 0) + 1);
-        pairs.set(ids[ix - 1], following);
+        if (ids[ix - 1] !== undefined && ids[ix] !== undefined) {
+            const following = pairs.get(ids[ix - 1]) ?? new Map();
+            following.set(ids[ix], (following.get(ids[ix]) ?? 0) + 1);
+            pairs.set(ids[ix - 1], following);
+        }
     }
-}
+});
 
 // Continuation probabilities: the share of distinct pairs each word ends
 const continuations = new Map();
@@ -71,16 +118,26 @@ for (const following of pairs.values()) {
         pairTotal += 1;
     }
 }
-const unigram = (word) => continuations.get(word) / pairTotal;
+// (a word only ever after words not in the list ends none - half a pair)
+const unigram = (word) => (continuations.get(word) ?? 0.5) / pairTotal;
 
-// Each context's kept pairs' interpolated probabilities, and its backoff weight
-const backoffs = {};
-const bigrams = {};
-for (const [context, following] of pairs.entries()) {
+// Each context's pairs' interpolated probabilities and weighted differences, and the least difference kept
+const contexts = [...pairs.entries()].map(([context, following]) => {
     const total = [...following.values()].reduce((sum, count) => sum + count, 0);
     const backoff = DISCOUNT * following.size / total;
-    const kept = [...following.entries()].filter(([, count]) => count >= minCount)
-        .map(([word, count]) => [word, (count - DISCOUNT) / total + backoff * unigram(word)]);
+    return [context, [...following.entries()].map(([word, count]) => {
+        const probability = (count - DISCOUNT) / total + backoff * unigram(word);
+        return [word, probability, count * Math.log(probability / (backoff * unigram(word)))];
+    })];
+});
+const differences = contexts.flatMap(([, list]) => list.map(([, , difference]) => difference)).sort((first, second) => second - first);
+const least = differences[Math.min(keepPairs, differences.length) - 1];
+
+// Each context's kept pairs, and its backoff weight
+const backoffs = {};
+const bigrams = {};
+for (const [context, list] of contexts) {
+    const kept = list.filter(([, , difference]) => difference >= least);
     if (kept.length > 0) {
         const keptProbability = kept.reduce((sum, [, probability]) => sum + probability, 0);
         const keptUnigram = kept.reduce((sum, [word]) => sum + unigram(word), 0);
@@ -98,5 +155,5 @@ const all = addWords({
 const bytes = encodeWords(all);
 writeFileSync(outPath, bytes);
 const pairCount = Object.values(bigrams).reduce((sum, list) => sum + list.length, 0);
-console.log(`${outPath}: ${(bytes.length / 1e6).toFixed(2)} MB - ${all.words.length} words, ${pairCount} pairs ` +
-    `(seen at least ${minCount} times), from ${sentences.length} sentences`);
+console.log(`${outPath}: ${(bytes.length / 1e6).toFixed(2)} MB - ${all.words.length} words, ${pairCount} pairs, from ` +
+    `${sentenceCount} sentences (${(wordCount / 1e6).toFixed(1)} million words)`);

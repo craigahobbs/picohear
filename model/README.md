@@ -22,9 +22,11 @@ LibriSpeech dev-clean.
 
 ## words.bin - the words and language model
 
-22,438 words, each with its phones (PicoVox's G2P), and an interpolated Kneser-Ney word bigram (216K pairs) - from the
-sentences of ten Project Gutenberg books (public domain; `train/data/books.json`), with the filler sounds
-(`tools/fillers.js`). 0.90 MB.
+The 40,000 most common words of 20.7 million words of text, and the filler sounds (`tools/fillers.js`), each with its
+phones (PicoVox's G2P); and an interpolated Kneser-Ney word bigram, its 120,000 pairs that most change it kept. The text:
+the sentences of ten Project Gutenberg books (public domain; `train/data/books.json`), and every 40th line of
+LibriSpeech's language model text ([openslr.org/11](https://www.openslr.org/11) - 14,500 public domain books, those
+LibriSpeech's dev and test sets read left out). 0.98 MB (0.51 MB with brotli).
 
 
 ## Results
@@ -33,8 +35,8 @@ Measured once on speech the training never heard, as the package hears it (the d
 
 | Test | Result |
 | --- | --- |
-| LibriSpeech test-clean (40 people reading) | 26.0% word error |
-| A banking site's 302 command cases, eight macOS voices (voice-commands' bank) | 83.2% found, 0.3% wrong |
-| ... its 64 cases that aren't commands | 0.6% acted on |
+| LibriSpeech test-clean (40 people reading) | 20.9% word error |
+| A banking site's 302 command cases, eight macOS voices (voice-commands' bank) | 87.3% found, 0.4% wrong |
+| ... its 64 cases that aren't commands | 0.4% acted on |
 
 PLAN.md has the details: each run, the quantization, and the decoder's settings.

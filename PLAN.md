@@ -159,6 +159,35 @@ The phrases' model, tried end to end (0.3 s lead-in) on commands-dev, and not ke
 The phrases are the prefixes, the commands, and the suffixes apart, so "can you" before "transfer" isn't expected (heard
 "a new transfer"); joining them finds those, but loses more elsewhere.
 
+Where the errors are (2026-12-18, RW-q4): the network hears its own training speech (not augmented) about as well as
+people it never heard - phone error people-train 11.7%, people-dev 12.9% (synthetic train 10.1%, val 11.1%; R: 16.7%,
+17.8%). It is limited by its size, not its data: more of LibriSpeech (train-clean-360) can close only that 1.2 points,
+unless the network grows. The word error (25.4%) was twice the phone error - the words and language model: ten books,
+619K words, 22K of them; 4.7% of people-dev's words not in the list. With people-dev's missing words added (an oracle):
+20.6%.
+
+The language model's text, measured on people-dev (RW-q4, the decoder's defaults) - LibriSpeech's language model text
+(openslr.org/11: 14,500 public domain books, those its dev and test sets read left out; 803M words) sampled every k-th
+line, the vocabulary its most common words, the pairs kept by weighted difference (count x log of the pair's probability
+over its backoff estimate - better than a count cutoff at a size):
+
+| Text | Words | Pairs | Brotli | Word error (not in the list) |
+| --- | --- | --- | --- | --- |
+| Ten books, 619K words (before) | 22K | 216K | 0.49 MB | 25.4% (4.7%) |
+| ... and train-clean-100's transcripts (dev's and test's books left out) | 36K | 441K | | 21.9% (2.6%) |
+| Every 40th line, 20.7M words | 60K-100K | 670K-1.07M, seen twice or more | 1.4-1.9 MB | 18.7-19.2% |
+| ... | 60K | 180K | 0.77 MB | 19.8% |
+| ... | 40K | 300K | 0.80 MB | 19.9% |
+| ... | 25K-40K | 120K-220K | 0.51-0.54 MB | 20.8-21.2% |
+| Every 10th, 80M words | 30K-50K | 70K-180K | 0.51-0.52 MB | 20.8-21.1% |
+
+Kept: every 40th line, 40K words, 120K pairs (tools/words.js) - 0.51 MB with brotli, the word file's size before;
+people-dev 20.8%. The decoder's weights, swept again, are flat (lm 0.6 21.2%, 0.7 20.8%, 0.8 and 0.9 20.7%, 1.0 21.0%;
+bonus 0.5 21.0%) - unchanged. Commands-dev: 91.4% found (91.5% before), 0.4% none acted (0.2% - 2 of 512, 1 before).
+Decoding is about 18% slower (people-dev 84 s, 71 s before). Measured once on the test sets: test-human 26.0% -> 20.9%;
+test-commands 87.3% found, 0.4% wrong, 0.4% none acted (87.6%, 0.4%, 0.4% before). The books lack today's words -
+email, online, website, app, login, download, video, upload - a site's phrases add its own (addWords).
+
 The corpus: pg84 (Frankenstein) is pinned but no source matches its SHA-256, so corpus.js skips it - the corpus is
 the other books' 51,927 sentences.
 
@@ -211,6 +240,9 @@ No - see runs A to M.
   M: synthetic voices are islands - the training's synthesizers taught it those synthesizers, not people): LibriSpeech's
   train-clean-100 (251 people, 100 h, CC BY 4.0); dev-clean chooses the best epoch and tunes the decoder; generated
   speech stays for what people's recordings lack (short commands, a site's words)
+- 2026-12-18 - The language model's text adds LibriSpeech's language model text (public domain books, every 40th line -
+  20.7M words), the word file kept at its size by pruning (40K words, 120K pairs): word error 25.4% -> 20.8% (people-dev).
+  A local LLM's everyday modern sentences (the decision above) are still to come - for the words books lack
 
 
 ## Dead ends

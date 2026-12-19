@@ -49,7 +49,8 @@ teaches that synthesizer - PLAN.md's runs A to M), so the network hears people:
    sounds, shared with the training labels.
 4. **The language model** (data) - an interpolated Kneser-Ney word bigram. The words and the language model are one
    file (`lib/words.js`): varint word indexes and one-byte log-probabilities (tenths of a nat - no measurable cost),
-   0.9 MB (0.5 MB with brotli) for 22K words and 216K pairs.
+   1.0 MB (0.5 MB with brotli) for 40K words and 120K pairs - from 20 million words of books (the training's, and
+   LibriSpeech's language model text), the pairs that most change the model kept.
 5. **The decoder** (code) - a beam search for the words whose phones best fit the network's, weighted by the language
    model, and optionally favoring a site's expected phrases (its commands): their model (`phraseModel` - each word's
    phones, and how often each word follows another), made when the site is built, is mixed into the language model.

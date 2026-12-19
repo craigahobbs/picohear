@@ -23,7 +23,7 @@ there when it happens).
 - `train/` - the training, the Python package `picohear_train` (`train/src/picohear_train/__init__.py` documents each
   module), run in `build/venv-train` (`make build/venv-train.build` - PyTorch and numpy); its data in `train/data/`
 - `build/` - gitignored: the environment, the data (`build/data/`), and the runs
-- `downloads/` - gitignored: the pinned books
+- `downloads/` - gitignored: the pinned books, and LibriSpeech (its audio, and its language model text)
 
 ## The pipeline
 
