@@ -191,6 +191,24 @@ email, online, website, app, login, download, video, upload - a site's phrases a
 The corpus: pg84 (Frankenstein) is pinned but no source matches its SHA-256, so corpus.js skips it - the corpus is
 the other books' 51,927 sentences.
 
+Deeper, not wider (run RWD, 2026-12-18): RW's weights as 11 blocks of 384 channels (train.py --dilations
+1,2,4,1,2,4,1,2,4,1,2 - 1.82M weights, as RW), 97 frames of context to RW's 57, the same speed in JavaScript (400 ms
+for 10 s of audio). Phone error, people-dev: 11.2% (RW 13.0%); its 4-bit fine-tuning (RWD-q4, 3 epochs) 11.4% (RW-q4
+13.3%). On the dev sets: people-dev word error 20.8% -> 18.7% (float 20.3% -> 18.5%); commands-dev found 91.7% ->
+90.0% as tools/hear.js hears (no sound before the speech), but end to end, with the 0.3 s of quiet noise before the
+speech that the page's voice detector keeps (as voice-commands' validator), 92.6% -> 94.0%, none acted 7 -> 3 of 512.
+Its misses without the lead-in were mostly the first word ("can you" heard as "a new") - its wider context reaches
+further into the padding before the speech. The phrases' weight, swept again without the lead-in (0.9 88.3%, 0.95
+89.4%, 0.99 90.7%), stays 0.97. Measured once on the test sets:
+
+| 4-bit network | test-human word error | test-commands found (wrong, none acted) | ... end to end, with the lead-in |
+| --- | --- | --- | --- |
+| RW-q4 | 20.9% | 88.1% (0.4%, 0.4%) | 90.5%, none acted 5 of 512 |
+| RWD-q4 | 19.1% | 88.2% (0.4%, 0.4%) | 92.0%, none acted 2 of 512 |
+
+Kept: RWD-q4 is the package's network (0.91 MB with brotli, as RW-q4). tools/hear.js still hears without a lead-in -
+it understates a deep network's commands; measure commands end to end, too.
+
 Quantization-aware fine-tuning (train.py --init <best.pt> --bits 4): the weights' forward values quantized as the export
 stores them, their gradients straight through - its 4-bit export matches its float network to 1e-3. Next: fine-tune R
 and RW, and measure.
@@ -243,6 +261,8 @@ No - see runs A to M.
 - 2026-12-18 - The language model's text adds LibriSpeech's language model text (public domain books, every 40th line -
   20.7M words), the word file kept at its size by pruning (40K words, 120K pairs): word error 25.4% -> 20.8% (people-dev).
   A local LLM's everyday modern sentences (the decision above) are still to come - for the words books lack
+- 2026-12-18 - The network is deeper, not wider: 11 blocks of 384 channels, not 6 of 512 - the same size and speed,
+  phone error people-dev 13.0% -> 11.2%, test-human word error 20.9% -> 19.1% (4 bits)
 
 
 ## Dead ends

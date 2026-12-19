@@ -16,7 +16,7 @@ import torch
 
 from .data import CLASSES, batches, load_clips
 from .features import filterbank, log_mel, smoothing
-from .model import Hearer, output_frames
+from .model import DILATIONS, Hearer, output_frames
 from .train import batch_audio
 
 
@@ -31,7 +31,7 @@ def main():
     args = parser.parse_args()
     device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
     state = torch.load(args.model, map_location=device)
-    model = Hearer(CLASSES, channels=state['channels']).to(device)
+    model = Hearer(CLASSES, channels=state['channels'], dilations=state.get('dilations', DILATIONS)).to(device)
     model.load_state_dict(state['model'])
     model.eval()
     cepstra = state.get('cepstra', 0)

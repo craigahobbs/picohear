@@ -43,9 +43,13 @@ class Block(nn.Module):
 
 
 # The network - classes is the phones and CTC's blank
+# The blocks' dilations, unless a run chooses others (a checkpoint without them has these)
+DILATIONS = (1, 2, 4, 1, 2, 4)
+
+
 class Hearer(nn.Module):
 
-    def __init__(self, classes, channels=256, kernel=5, dilations=(1, 2, 4, 1, 2, 4), dropout=0):
+    def __init__(self, classes, channels=256, kernel=5, dilations=DILATIONS, dropout=0):
         super().__init__()
         self.input = nn.Conv1d(BANDS, channels, 5, stride=2, padding=2, bias=False)
         self.input_norm = MaskedNorm(channels)

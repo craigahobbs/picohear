@@ -26,7 +26,7 @@ import torch
 
 from .data import CLASSES, read_wav
 from .features import filterbank, log_mel
-from .model import Hearer
+from .model import DILATIONS, Hearer
 
 
 # A batch norm's folded scale and bias (per channel)
@@ -126,7 +126,7 @@ def main():
     state = torch.load(args.model, map_location='cpu')
     if state.get('cepstra', 0):
         raise ValueError('cepstral smoothing is not exported')
-    model = Hearer(CLASSES, channels=state['channels'])
+    model = Hearer(CLASSES, channels=state['channels'], dilations=state.get('dilations', DILATIONS))
     model.load_state_dict(state['model'])
     model.eval()
     dilations = [block.depthwise.dilation[0] for block in model.blocks]

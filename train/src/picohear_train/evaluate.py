@@ -11,7 +11,7 @@ import torch
 
 from .data import CLASSES, load_clips
 from .features import filterbank, smoothing
-from .model import Hearer
+from .model import DILATIONS, Hearer
 from .train import phone_error_rate
 
 
@@ -25,7 +25,7 @@ def main():
     args = parser.parse_args()
     device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
     state = torch.load(args.model, map_location=device)
-    model = Hearer(CLASSES, channels=state['channels']).to(device)
+    model = Hearer(CLASSES, channels=state['channels'], dilations=state.get('dilations', DILATIONS)).to(device)
     model.load_state_dict(state['model'])
     cepstra = state.get('cepstra', 0)
     smooth = smoothing(cepstra).to(device) if cepstra else None

@@ -51,7 +51,7 @@ testset: build/data/sentences.jsonl node_modules
 
 # The training
 TRAIN_DIR ?= build/train
-TRAIN_ARGS ?= --epochs 20 --channels 512
+TRAIN_ARGS ?= --epochs 20 --channels 384 --dilations 1,2,4,1,2,4,1,2,4,1,2
 BITS ?= 4
 TRAIN_PYTHON := env PYTHONPATH=$(CURDIR)/train/src build/venv-train/bin/python -B
 

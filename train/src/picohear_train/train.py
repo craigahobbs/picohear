@@ -20,7 +20,7 @@ import torch.nn.functional as functional
 from .augment import augment, warp_banks
 from .data import CLASSES, batches, load_clips, padded_length
 from .features import filterbank, log_mel, smoothing
-from .model import Hearer, output_frames, plain_state, quantize_weights
+from .model import DILATIONS, Hearer, output_frames, plain_state, quantize_weights
 
 
 # A batch's audio (batch x samples, float - padded) and lengths on the device
@@ -90,6 +90,7 @@ def main():
     parser.add_argument('run')
     parser.add_argument('--epochs', type=int, default=30)
     parser.add_argument('--channels', type=int, default=256)
+    parser.add_argument('--dilations', default=','.join(map(str, DILATIONS)), help="the blocks' dilations (comma-separated - one block each)")
     parser.add_argument('--rate', type=float, default=0.002)
     parser.add_argument('--dropout', type=float, default=0)
     parser.add_argument('--cepstra', type=int, default=0, help='keep this many cepstral coefficients (0: no smoothing)')
@@ -124,7 +125,9 @@ def main():
     initial = torch.load(args.init, map_location='cpu') if args.init else None
     if initial is not None:
         args.channels = initial['channels']
-    model = Hearer(CLASSES, channels=args.channels, dropout=args.dropout).to(device)
+        args.dilations = ','.join(map(str, initial.get('dilations', DILATIONS)))
+    dilations = tuple(int(dilation) for dilation in args.dilations.split(','))
+    model = Hearer(CLASSES, channels=args.channels, dilations=dilations, dropout=args.dropout).to(device)
     if initial is not None:
         model.load_state_dict(initial['model'])
     if args.bits:
@@ -185,7 +188,7 @@ def main():
               f' ({entry["seconds"]:.0f} s)', flush=True)
         if best is None or rates[select] < best:
             best = rates[select]
-            torch.save({'model': plain_state(model), 'channels': args.channels, 'cepstra': args.cepstra, 'epoch': epoch}, os.path.join(args.run, 'best.pt'))
+            torch.save({'model': plain_state(model), 'channels': args.channels, 'dilations': dilations, 'cepstra': args.cepstra, 'epoch': epoch}, os.path.join(args.run, 'best.pt'))
         torch.save({
             'model': model.state_dict(), 'optimizer': optimizer.state_dict(), 'scheduler': scheduler.state_dict(), 'epoch': epoch,
             'best': best, 'generator': generator.get_state(), 'cpu_rng': torch.get_rng_state(),

@@ -5,9 +5,10 @@ The package's two data files - `lib/index.js`'s `PicoHear` takes their bytes.
 
 ## picohear.safetensors - the network
 
-Log-mel frames to the 39 ARPAbet phones (and CTC's blank), every 20 ms: a strided convolution, six residual blocks of a
-dilated depthwise convolution and a pointwise one, 512 channels - 1,817,128 weights, batch norm folded into them,
-quantized to 4 bits (each output channel's groups of 32 weights share a float16 scale). 1.04 MB.
+Log-mel frames to the 39 ARPAbet phones (and CTC's blank), every 20 ms: a strided convolution, eleven residual blocks
+of a dilated depthwise convolution (dilations 1, 2, 4, 1, 2, 4, ...) and a pointwise one, 384 channels - 1,816,744
+weights, batch norm folded into them, quantized to 4 bits (each output channel's groups of 32 weights share a float16
+scale). 1.05 MB.
 
 Trained (`make train`, then `make quantize` and `make export`) for 20 epochs on 127 hours of speech:
 
@@ -35,8 +36,9 @@ Measured once on speech the training never heard, as the package hears it (the d
 
 | Test | Result |
 | --- | --- |
-| LibriSpeech test-clean (40 people reading) | 20.9% word error |
-| A banking site's 302 command cases, eight macOS voices (voice-commands' bank) | 87.3% found, 0.4% wrong |
+| LibriSpeech test-clean (40 people reading) | 19.1% word error |
+| A banking site's 302 command cases, eight macOS voices (voice-commands' bank) | 88.2% found, 0.4% wrong |
+| ... with the 0.3 s of sound before the speech that a page's voice detector keeps | 92.0% found |
 | ... its 64 cases that aren't commands | 0.4% acted on |
 
 PLAN.md has the details: each run, the quantization, and the decoder's settings.
