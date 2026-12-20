@@ -70,7 +70,7 @@ function smallNetwork() {
 
 // The small network, its weights quantized to 4 bits - each row's groups of 32 scaled 1, 0.5, 0.25, 1, ... (each 1 the
 // integer 1, 2, or 4, stored plus 7)
-function quantizedNetwork() {
+function quantizedNetwork(change = null) {
     const tensors = {...BIASES};
     for (const [name, [shape, values]] of Object.entries(WEIGHTS)) {
         const width = values.length / shape[0];
@@ -85,6 +85,7 @@ function quantizedNetwork() {
         tensors[`${name}.scales`] = [[scales.length], scales, 'F16'];
     }
     const shapes = Object.fromEntries(Object.entries(WEIGHTS).map(([name, [shape]]) => [name, shape]));
+    change?.(tensors);
     return safetensors(tensors, {'channels': '2', 'dilations': '[2]', 'bits': '4', 'shapes': JSON.stringify(shapes)});
 }
 
@@ -95,11 +96,65 @@ test('parseSafetensors', () => {
     assert.deepEqual(tensors.a.shape, [2]);
     assert.deepEqual([...tensors.a.data], [1, 2]);
     assert.deepEqual([...tensors.b.data], [3]);
-    assert.throws(() => parseSafetensors(safetensors({'a': [[1], [1n], 'I64']}, {})), /a: dtype I64, not F32, F16, or U8/);
+    assert.throws(() => parseSafetensors(safetensors({'a': [[1], [1n], 'I64']}, {})), /tensor a's dtype I64, not F32, F16, or U8/);
     const mixed = parseSafetensors(safetensors({'a': [[2], [0.5, -2], 'F16'], 'b': [[3], [1, 2, 255], 'U8']}, {}));
     assert.deepEqual([...mixed.tensors.a.data], [0.5, -2]);
+    assert.ok(mixed.tensors.a.data instanceof Float32Array);
     assert.deepEqual([...mixed.tensors.b.data], [1, 2, 255]);
     assert.deepEqual(parseSafetensors(safetensors({'a': [[1], [1]]}, undefined)).metadata, {});
+
+    // Float16 - normal, subnormal, zero, infinite, and not a number - read without Float16Array
+    const halves = [65504, -(2 ** -14), 5.960464477539063e-8, -0, Infinity, -Infinity, NaN];
+    assert.deepEqual([...parseSafetensors(safetensors({'a': [[7], halves, 'F16']}, {})).tensors.a.data], halves);
+});
+
+
+test('parseSafetensors, a file that isn\'t one - truncated, or another file', () => {
+    const bytes = safetensors({'a': [[2], [1, 2]], 'b': [[1, 1], [3]]}, {});
+    const error = (why) => new RegExp(`^Error: PicoHear: the model file is truncated or corrupt \\(${why}\\)$`);
+    assert.throws(() => parseSafetensors(bytes.subarray(0, 7)), error('no header'));
+    assert.throws(() => parseSafetensors(bytes.subarray(0, 20)), error('its header is longer than the file'));
+    assert.throws(() => parseSafetensors(bytes.subarray(0, bytes.length - 1)), error('tensor b'));
+    const notJson = bytes.slice();
+    notJson[8] = 0x78;
+    assert.throws(() => parseSafetensors(notJson), error('its header is not JSON'));
+
+    // A tensor whose size isn't its shape's, or whose start is before the data's
+    const header = (entries) => {
+        const json = JSON.stringify(entries);
+        const file = new Uint8Array(8 + json.length + 8);
+        new DataView(file.buffer).setBigUint64(0, BigInt(json.length), true);
+        file.set(new TextEncoder().encode(json), 8);
+        return file;
+    };
+    assert.throws(() => parseSafetensors(header({'a': {'dtype': 'F32', 'shape': [3], 'data_offsets': [0, 8]}})), error('tensor a'));
+    assert.throws(() => parseSafetensors(header({'a': {'dtype': 'F32', 'shape': [2], 'data_offsets': [-4, 4]}})), error('tensor a'));
+    assert.deepEqual([...parseSafetensors(header({'a': {'dtype': 'F32', 'shape': [2], 'data_offsets': [0, 8]}})).tensors.a.data], [0, 0]);
+});
+
+
+test('Hearer, a model file that isn\'t a PicoHear network', () => {
+    const error = (why) => new RegExp(`^Error: PicoHear: the model file is truncated or corrupt \\(${why}\\)$`);
+    assert.throws(() => new Hearer(safetensors(WEIGHTS, {'channels': '2', 'dilations': '[2]'})), error('tensor input.bias'));
+    assert.throws(() => new Hearer(safetensors({...WEIGHTS, ...BIASES}, {'channels': '2'})), error('no dilations'));
+    const metadata = {'channels': '2', 'dilations': '[2]'};
+    assert.throws(() => new Hearer(safetensors({...WEIGHTS, ...BIASES}, {...metadata, 'channels': '3'})), error('tensor input.weight'));
+    const narrow = {...BIASES, 'output.bias': [[2], [0, 0]]};
+    assert.throws(() => new Hearer(safetensors({...WEIGHTS, ...narrow}, metadata)), error('tensor output.bias'));
+
+    // A quantized weight with too few bytes or scales, or none
+    assert.throws(() => new Hearer(quantizedNetwork((tensors) => {
+        tensors['output.weight'] = [[1], [0], 'U8'];
+    })), error('tensor output.weight'));
+    assert.throws(() => new Hearer(quantizedNetwork((tensors) => {
+        tensors['output.weight.scales'] = [[1], [1], 'F16'];
+    })), error('tensor output.weight'));
+    assert.throws(() => new Hearer(quantizedNetwork((tensors) => {
+        delete tensors['output.weight.scales'];
+    })), error('tensor output.weight'));
+    assert.throws(() => new Hearer(quantizedNetwork((tensors) => {
+        delete tensors['output.weight'];
+    })), error('tensor output.weight'));
 });
 
 

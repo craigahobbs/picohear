@@ -31,19 +31,49 @@ function sayingAh() {
 }
 
 
+const WORDS = encodeWords({'words': ['a'], 'phones': ['AH'], 'unigrams': [-1, -1], 'backoffs': {}, 'bigrams': {}});
+
+
 test('PicoHear.transcribe', () => {
-    const words = encodeWords({'words': ['a'], 'phones': ['AH'], 'unigrams': [-1, -1], 'backoffs': {}, 'bigrams': {}});
-    const hearer = new PicoHear(sayingAh(), words);
+    const hearer = new PicoHear(sayingAh(), WORDS);
     assert.equal(hearer.transcribe(new Float32Array(8000)), 'a');
     assert.equal(hearer.transcribe(new Float32Array(100)), '');
+
+    // Audio that isn't a Float32Array (an AudioBuffer, an array), or isn't finite
+    for (const audio of [[0, 0], new Float64Array(8000), {'length': 8000}]) {
+        assert.throws(() => hearer.transcribe(audio), new TypeError('PicoHear: the audio is a Float32Array of 16 kHz samples'));
+    }
+    assert.throws(() => hearer.transcribe(new Float32Array([0, Number.NaN])), /^RangeError: PicoHear: the audio's sample 1 is NaN/);
+});
+
+
+test('PicoHear, the files - Uint8Array or ArrayBuffer', () => {
+    const model = sayingAh();
+    const hearer = new PicoHear(model.buffer, WORDS.slice().buffer);
+    assert.equal(hearer.transcribe(new Float32Array(8000)), 'a');
+    const error = (name) => new TypeError(`PicoHear: the ${name} file's bytes are a Uint8Array or an ArrayBuffer`);
+    assert.throws(() => new PicoHear([...model], WORDS), error('model'));
+    assert.throws(() => new PicoHear(model, 'words.bin'), error('word'));
+
+    // The files swapped
+    assert.throws(() => new PicoHear(WORDS, model), /^Error: PicoHear: the model file is truncated or corrupt/);
+    assert.throws(() => new PicoHear(model, model), /^Error: PicoHear: the word file is truncated or corrupt \(not a word file\)$/);
 });
 
 
 test('PicoHear.expect', () => {
-    const words = encodeWords({'words': ['a'], 'phones': ['AH'], 'unigrams': [-1, -1], 'backoffs': {}, 'bigrams': {}});
-    const hearer = new PicoHear(sayingAh(), words);
+    const hearer = new PicoHear(sayingAh(), WORDS);
     hearer.expect(phraseModel([{'text': 'uh', 'phones': 'AH'}]));
     assert.equal(hearer.transcribe(new Float32Array(8000)), 'uh');
     hearer.expect(phraseModel([{'text': 'a', 'phones': 'AH'}]), 0.5);
     assert.equal(hearer.transcribe(new Float32Array(8000)), 'a');
+});
+
+
+test('PicoHear.expect - one that fails keeps the phrases before', () => {
+    const hearer = new PicoHear(sayingAh(), WORDS);
+    hearer.expect(phraseModel([{'text': 'uh', 'phones': 'AH'}]));
+    assert.throws(() => hearer.expect(phraseModel([{'text': 'oh', 'phones': 'OW'}]), 2), RangeError);
+    assert.throws(() => hearer.expect({'words': {'oh': 'OW0'}, 'pairs': []}), /isn't one of PHONES/);
+    assert.equal(hearer.transcribe(new Float32Array(8000)), 'uh');
 });

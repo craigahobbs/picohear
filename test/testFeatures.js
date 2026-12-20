@@ -43,3 +43,12 @@ test('logMel, a tone that begins - its band rises most', () => {
     });
     assert.ok(centers[loudest] < 1000 && centers[loudest + 2] > 1000, `band ${loudest}`);
 });
+
+
+test('logMel, a sample that isn\'t a finite number', () => {
+    for (const value of [Number.NaN, Infinity, -Infinity]) {
+        const audio = new Float32Array(1000);
+        audio[700] = value;
+        assert.throws(() => logMel(audio), new RangeError(`PicoHear: the audio's sample 700 is ${value}, not a finite number`));
+    }
+});

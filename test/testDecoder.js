@@ -121,6 +121,21 @@ test('Decoder.expect - its weight', () => {
     decoder.expect(phraseModel([{'text': 'a too', 'phones': 'AH | T UW'}]), 0.01);
     assert.deepEqual(decoder.decode(frames('AH', '-', 'T', 'UW', '-')), ['a', 'two']);
     assert.ok(Math.abs(decoder.languageModel(0, 3) - Math.log(0.99 * Math.exp(-0.1))) < 1e-9);
+
+    // From 0 up to 1 - 0 is the general model alone
+    decoder.expect(phraseModel([{'text': 'a too', 'phones': 'AH | T UW'}]), 0);
+    assert.ok(Math.abs(decoder.languageModel(0, 3) + 0.1) < 1e-9);
+    for (const weight of [1, -0.1, Number.NaN, '0.5']) {
+        const error = new RangeError(`PicoHear: the phrases' weight is ${weight}, not from 0 up to 1`);
+        assert.throws(() => decoder.expect(phraseModel([]), weight), error);
+    }
+    assert.equal(decoder.phraseWeight, 0);
+});
+
+
+test('Decoder, a phone that isn\'t one of PHONES', () => {
+    const words = {...WORDS, 'phones': [...WORDS.phones.slice(0, 5), 'T UW1 T ER']};
+    assert.throws(() => new Decoder(words), /^Error: PicoHear: "tutor" has a phone that isn't one of PHONES \("T UW1 T ER"\)$/);
 });
 
 
@@ -157,4 +172,12 @@ test('phraseModel', () => {
         'words': {'a': 'AH', 'too': 'T UW', 'cat': 'K AE T'},
         'pairs': [['', 'a', 2], ['a', 'too', 1], ['a', 'cat', 1], ['a', '', 1], ['too', '', 1], ['cat', 'a', 1]]
     });
+});
+
+
+test('phraseModel, a phrase that isn\'t its words, each with its phones', () => {
+    const error = (text, phones) => new Error(`PicoHear: the phrase "${text}" isn't its words, each with its phones ("${phones}")`);
+    for (const [text, phones] of [['a too', 'AH T UW'], ['a too ', 'AH | T UW'], ['a  too', 'AH | | T UW'], ['a', 'AH | T UW'], ['', '']]) {
+        assert.throws(() => phraseModel([{text, phones}]), error(text, phones));
+    }
 });
