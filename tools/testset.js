@@ -7,8 +7,9 @@
 // - general: held-out corpus sentences (the speech's "val" sentences), spoken by eight macOS voices (say - macOS only)
 // - commands: voice-commands' bank dev phrases (its commands', and its "none" phrases - not commands), from its cache of
 //   the same voices' speech (../voice-commands/test/cache)
-// - commands-dev: the same phrases spoken by eight other macOS voices (training voices - tools/speech.js's macOS voices),
-//   for choosing the decoder's command settings (the phrases' weight) - the test sets choose nothing
+// - commands-dev: the same phrases spoken by eight other macOS voices, for choosing the decoder's command settings (the
+//   phrases' weight) - the test sets choose nothing
+// (macOS's voices only measure - their license is for personal, non-commercial use, so the training never hears one)
 // - human: people - LibriSpeech's test-clean, 40 people reading (CC BY 4.0, https://www.openslr.org/12), its FLAC
 //   converted by afconvert (macOS only)
 //

@@ -222,7 +222,18 @@ stores them, their gradients straight through - its 4-bit export matches its flo
 and RW, and measure.
 
 
-## Now: people's speech
+## Now: only MIT-compatible training speech
+
+Run P (2026-12-20): every license in the project is MIT, so the model may train only on speech whose license allows
+that - LibriSpeech (CC BY 4.0), Phonon (Apache 2.0), and PicoVox (MIT). The kept network (RWD-q4) heard 19 macOS voices
+(about 7 of its 127 hours), whose license is for personal, non-commercial use: tools/speech.js no longer has them. Run
+P is RWD's network and settings on the rest (about 121 hours), its data made again from scratch (make corpus speech
+people testset - the earlier data was removed). Run M expects little loss on people (macOS voices taught it macOS's
+voices, not people) and more on the macOS test voices, which share engines with those it heard. macOS's voices still
+measure (test-general, test-commands, commands-dev, and voice-commands' validator) - measuring isn't training.
+
+
+## Before: people's speech
 
 Runs R (run A's network, people only) and RW (512 channels, people and the generated speech) - restarted from scratch
 after a pause (they had reached people 21.5% at epoch 8 and 22.7% at epoch 3). Training now resumes: each epoch saves

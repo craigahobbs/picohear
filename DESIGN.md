@@ -73,8 +73,9 @@ The generated speech:
 
 - **Texts** - the pinned Project Gutenberg books (train/data/books.json, PicoVox's pins), each sentence's words and
   phones as PicoVox's front end says them (tools/corpus.js)
-- **Voices** - Phonon (a local TTS model through Ollama): its 25 standard British and American voices and 12
-  characters; and PicoVox: its 12 voices in its 11 styles, at rates of 0.8 to 1.3 (tools/speech.js)
+- **Voices** - Phonon (a local TTS model through Ollama - Apache 2.0, its model and voices): its 25 standard British
+  and American voices and 12 characters; and PicoVox (MIT): its 12 voices in its 11 styles, at rates of 0.8 to 1.3
+  (tools/speech.js). Not macOS's voices - their license is for personal, non-commercial use; they only measure
 - **Short utterances** - fragments of one to four words of the training sentences, as commands are short
 - **Variation**, generated on the GPU (train/src/picohear_train/augment.py) - speed 0.85 to 1.15; silence before and
   after (0 to 0.6 s); another talker underneath (a fifth, 10 to 30 dB down); reverb (half: RT60 0.1 to 0.7 s,

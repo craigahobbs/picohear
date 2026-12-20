@@ -48,7 +48,7 @@ help:
 	@echo
 	@echo 'The data, the training, and the package'"'"'s model:'
 	@echo '  make corpus     the pinned books'"'"' sentences and their phones ($(DATA_DIR)/sentences.jsonl)'
-	@echo '  make speech     the generated training speech: Phonon (Ollama), PicoVox, and macOS voices ($(DATA_DIR)/speech/)'
+	@echo '  make speech     the generated training speech: Phonon (Ollama) and PicoVox ($(DATA_DIR)/speech/)'
 	@echo '  make people     people'"'"'s training speech: LibriSpeech train-clean-100 and dev-clean ($(DATA_DIR)/people/ - macOS)'
 	@echo '  make testset    the test sets: macOS voices and people (LibriSpeech), never trained on ($(DATA_DIR)/test/ - macOS)'
 	@echo '  make train      train the phone network ($(TRAIN_DIR)/run)'
@@ -67,7 +67,7 @@ $(DATA_DIR)/sentences.jsonl: tools/corpus.js train/data/books.json | build/npm.b
 	mkdir -p $(DATA_DIR)
 	$(NODE_SHELL) node tools/corpus.js $@
 
-# (speech, people, and testset use the system's Node - macOS's voices and audio tools, and Ollama)
+# (speech, people, and testset use the system's Node - Ollama, and macOS's audio tools and (to measure) its voices)
 speech: $(DATA_DIR)/sentences.jsonl build/npm.build
 	node tools/speech.js $(DATA_DIR)/sentences.jsonl $(DATA_DIR)/speech $(SPEECH_ARGS)
 
