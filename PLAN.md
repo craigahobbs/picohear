@@ -232,6 +232,27 @@ people testset - the earlier data was removed). Run M expects little loss on peo
 voices, not people) and more on the macOS test voices, which share engines with those it heard. macOS's voices still
 measure (test-general, test-commands, commands-dev, and voice-commands' validator) - measuring isn't training.
 
+Results: phone error people-dev 11.2% (RWD 11.2%), test-human 11.7%; its 4-bit fine-tuning (P-q4, 3 epochs) people-dev
+11.5% (RWD-q4 11.4%). macOS's voices, which it never heard, phone error test-general 24.4%, test-commands 27.4% (RW:
+16.2%, 19.5%). As the package hears (lib/models/networkModel.js, the decoder's defaults; RWD-q4 the same way):
+
+| 4-bit network | people-dev word error | test-human | commands-dev, end to end (none acted) | test-commands, end to end (none acted) |
+| --- | --- | --- | --- | --- |
+| RWD-q4 | 18.7% | 19.1% | 94.0% (0.6%) | 92.0% (0.6%) |
+| P-q4 | 18.6% | 19.5% | 79.7% (0.4%) | 86.4% (1.4%) |
+
+End to end is tools/commands.js on outputs heard with the validator's quiet noise around the speech (0.3 s before, 0.5
+s after); without it, P-q4 finds commands-dev 64.7% and test-commands 68.7% (RWD-q4 90.1%, 88.2%) - mostly the first
+word lost ("check my balance" heard "it my balance"): macOS's say starts speaking at its first sample, and RWD heard 19
+of its voices. voice-commands' validator (its 8 quick voices): the bank's dev cases 92% -> 86% correct, none acted 0%
+-> 1% (under its 90% bar); the held-out cases 64% -> 62%; ollama-chat's dev cases 91% -> 89%, none acted 0% - most of
+it one older macOS engine (Grandma UK 97% -> 82%; the rest within a few points, either way). The decoder, swept on commands-dev, doesn't recover it
+(phrase weight 0.99 67.1%, 0.995 68.3% - more none acted; beam 128 66.3%; lm weight 0.6 62.8%, 0.9 66.8%).
+
+Kept: P-q4 is the package's network - people hear as before; macOS's voices, and the commands they say, measure worse
+without their engines in the training. Next: more voices whose licenses allow it (the augmentation already varies
+speed, silence, the room, noise, and the vocal tract's length).
+
 
 ## Before: people's speech
 

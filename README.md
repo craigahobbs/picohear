@@ -5,8 +5,8 @@
 PicoHear is speech recognition in pure JavaScript, its model about two megabytes (1.7 MB compressed): a small network
 hears phones, and a word list, a language model, and a decoder turn them into text - numbers as digits ("transfer 100
 dollars"). No dependencies, no server, no WebAssembly. It's meant for a site you talk to: its commands, expected
-phrases it favors, recognized well (88% of a banking site's commands, said by eight synthetic voices it never heard,
-matched with [voice-commands](https://github.com/craigahobbs/voice-commands)); and general speech roughly (19% word
+phrases it favors, recognized well (86% of a banking site's commands, said by eight synthetic voices it never heard,
+matched with [voice-commands](https://github.com/craigahobbs/voice-commands)); and general speech roughly (20% word
 error on LibriSpeech test-clean - a large recognizer's is a few percent).
 
 Part of the PicoVox family: [PicoVox](https://github.com/craigahobbs/picovox) speaks, PicoHear hears.
