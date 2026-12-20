@@ -6,7 +6,7 @@
 //
 // - general: held-out corpus sentences (the speech's "val" sentences), spoken by eight macOS voices (say - macOS only)
 // - commands: voice-commands' bank dev phrases (its commands', and its "none" phrases - not commands), from its cache of
-//   the same voices' speech (../voice-commands/test/cache)
+//   the same voices' speech (../voice-commands/build/cache - its validator's)
 // - commands-dev: the same phrases spoken by eight other macOS voices, for choosing the decoder's command settings (the
 //   phrases' weight) - the test sets choose nothing
 // (macOS's voices only measure - their license is for personal, non-commercial use, so the training never hears one)
@@ -74,7 +74,7 @@ for (const [voiceIndex, voice] of VOICES.entries()) {
 }
 
 // Commands: the bank's dev phrases, from voice-commands' cache
-const cache = new URL('../../voice-commands/test/cache/', import.meta.url).pathname;
+const cache = new URL('../../voice-commands/build/cache/', import.meta.url).pathname;
 const bank = JSON.parse(readFileSync(new URL('../../voice-commands/test/bank-dev.json', import.meta.url), 'utf8'));
 const phrases = [...new Set([...Object.values(bank.commands).flat(), ...(bank.none ?? [])].map(
     (phrase) => (typeof phrase === 'string' ? phrase : phrase.phrase)
