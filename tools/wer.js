@@ -3,7 +3,7 @@
 
 // The word error rate of the decoder on a model's saved phone log-probabilities (python -m picohear_train.outputs)
 //
-//     node tools/wer.js <words.bin> <outputs prefix> [--beam=<n>] [--lm-weight=<weight>] [--word-bonus=<bonus>]
+//     node tools/wer.js <words.bin or lib/models/wordModel.js> <outputs prefix> [--beam=<n>] [--lm-weight=<weight>] [--word-bonus=<bonus>]
 //         [--limit=<clips>] [--examples=<count>] [--site] [--phrase-weight=<weight>]
 //
 // With --site, the decoder expects voice-commands' bank site's phrases (../voice-commands - its compiler's phrase
@@ -11,6 +11,7 @@
 
 import {addWords, parseWords} from '../lib/words.js';
 import {Decoder} from '../lib/decoder.js';
+import {modelFile} from './modelModule.js';
 import process from 'node:process';
 import {readFileSync} from 'node:fs';
 import {siteCommands} from './site.js';
@@ -34,7 +35,7 @@ function editDistance(first, second) {
 const args = process.argv.slice(2);
 const option = (name, fallback) => Number(args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
 const [wordsPath, outputs] = args.filter((arg) => !arg.startsWith('--'));
-const words = parseWords(readFileSync(wordsPath));
+const words = parseWords(await modelFile(wordsPath));
 let decoder = new Decoder(words);
 if (args.includes('--site')) {
     const {expect} = await siteCommands();

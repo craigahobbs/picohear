@@ -6,12 +6,13 @@
 // kHz WAV file (afconvert - macOS only). Each clip is labeled as the training speech is (PicoVox's G2P). And its
 // language model text (https://www.openslr.org/11 - public domain), downloaded and checked the same way.
 
-import {createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync} from 'node:fs';
+import {createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync} from 'node:fs';
 import {setPronouncer, textToPhrases} from 'picovox/lib/lexicon.js';
-import {Buffer} from 'node:buffer';
+import {Readable} from 'node:stream';
 import {createHash} from 'node:crypto';
 import {execFile} from 'node:child_process';
 import {loadG2p} from 'picovox/lib/g2p.js';
+import {pipeline} from 'node:stream/promises';
 import {speechText} from 'picovox/lib/sentences.js';
 
 const MIRROR = 'https://openslr.elda.org/resources';
@@ -67,7 +68,7 @@ async function download(url, name, sha256) {
         if (!response.ok) {
             throw new Error(`${url}: ${response.status}`);
         }
-        writeFileSync(`${path}.tmp`, Buffer.from(await response.arrayBuffer()));
+        await pipeline(Readable.fromWeb(response.body), createWriteStream(`${path}.tmp`));
         renameSync(`${path}.tmp`, path);
     }
     const hash = createHash('sha256');

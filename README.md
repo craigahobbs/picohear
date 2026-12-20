@@ -2,7 +2,7 @@
 
 [![Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/badge.svg)](https://craigahobbs.github.io/responsible-maintenance/)
 
-PicoHear is speech recognition in pure JavaScript, its model about two megabytes (1.4 MB compressed): a small network
+PicoHear is speech recognition in pure JavaScript, its model about two megabytes (1.7 MB compressed): a small network
 hears phones, and a word list, a language model, and a decoder turn them into text - numbers as digits ("transfer 100
 dollars"). No dependencies, no server, no WebAssembly. It's meant for a site you talk to: its commands, expected
 phrases it favors, recognized well (88% of a banking site's commands, said by eight synthetic voices it never heard,
@@ -22,59 +22,50 @@ npm install picohear
 ## Usage
 
 ```javascript
-import {PicoHear, phraseModel} from 'picohear';
+import {PicoHear} from 'picohear';
 
-// The model's two files (the package's model/), as bytes - in a browser, fetched (a Uint8Array or an ArrayBuffer)
-const modelUrl = new URL('../model/', import.meta.resolve('picohear'));
-const [modelBytes, wordsBytes] = await Promise.all(['picohear.safetensors', 'words.bin'].map(
-    async (name) => (await fetch(new URL(name, modelUrl))).arrayBuffer()
-));
-const hearer = new PicoHear(modelBytes, wordsBytes);
+// The model is built in - loading it takes about a tenth of a second
+const hear = new PicoHear();
 
-// Optionally, favor a site's phrases - their model (phraseModel makes it from each phrase's spoken-form words and
-// their phones, as a site is built: each word's phones, and how often each word follows another)
-hearer.expect(phraseModel([{'text': 'transfer fifty dollars', 'phones': 'T R AE N S F ER | F IH F T IY | D AA L ER Z'}]));
+// Optionally, favor the phrases you expect - a site's commands, say
+hear.expect(['go back', 'show page two', 'open the menu']);
 
-// An utterance's 16 kHz samples (a Float32Array, -1 to 1) to text
-const text = hearer.transcribe(audio);
-```
-
-In Node, read the files instead:
-
-```javascript
-import {readFileSync} from 'node:fs';
-
-const model = new URL('../model/', import.meta.resolve('picohear'));
-const hearer = new PicoHear(readFileSync(new URL('picohear.safetensors', model)), readFileSync(new URL('words.bin', model)));
+// An utterance's samples (a Float32Array, -1 to 1) to text - a microphone's 48 kHz, say
+const text = hear.transcribe(audio, {'sampleRate': 48000});
 ```
 
 A whole utterance at a time - after a voice detector hears its end:
 
-- **16 kHz.** The samples must be 16 kHz - a browser's microphone is usually 48 kHz, so resample it. Other rates
-  aren't detected - they're heard wrong.
+- **Its text.** The words are lowercase, numbers are digits ("show page 2"), and filler sounds are themselves ("um",
+  "hmm").
+- **Any sample rate.** The network hears 16 kHz (`SAMPLE_RATE`) - `transcribe` resamples other rates (8 to 192 kHz).
+  `Resampler` resamples audio as it comes, a block at a time.
+- **Expected phrases.** Each is its spoken-form words ("show page two", not "show page 2"), each in the word list - a
+  word that isn't has its phones: `{'text': 'open zorbify', 'phones': 'OW P AH N | Z AO R B IH F AY'}` (ARPAbet without
+  stress digits - `PHONES` - as PicoVox's pronunciations give them, " | " between words). `phraseModel` makes their
+  model ahead (a site's build, say) - `expect` takes it, too. `expect([])` expects nothing.
+- **General speech.** `transcribe(audio, {'expected': false})` doesn't favor the expected phrases (a message, dictated).
+  Hearing the same audio again - as general speech, after its phrases - reuses the network's work.
 - **In a worker.** `transcribe` takes about 6% of the utterance's length (Node, an Apple M3 Max: 120 ms for two
   seconds), and longer on a phone - run it in a Web Worker so the page doesn't pause. It needs nothing of the page.
-- **Its cost.** Loading takes about 0.1 second and 55 MB of memory, and each `expect` about 50 ms.
-- **Its words.** The text is the word list's words and the phrases' (lowercase), numbers as digits, and filler sounds
-  ("um", "hmm") as themselves.
-- **Phones.** A phrase's phones are ARPAbet without stress digits (`PHONES`), " | " between words - as PicoVox's
-  pronunciations give them.
+- **Its cost.** The package is 2.8 MB of JavaScript - the model's 2 MB as base64 (1.7 MB with gzip or brotli).
+  Loading takes 55 MB of memory, and each `expect` about 50 ms.
 
-A truncated or wrong model or word file, audio that isn't a `Float32Array` or has a sample that isn't a number, or a
-phrase whose phones aren't `PHONES` throws an error.
+Audio that isn't a `Float32Array`, has a sample that isn't a number, or has a sample rate out of range, and a phrase
+with a word not in the word list and no phones, or phones that aren't `PHONES`, throw an error.
 
 
 ## How it works
 
 [DESIGN.md](https://github.com/craigahobbs/picohear/blob/main/DESIGN.md) is the design: the front end (`lib/features.js`), the network (`lib/model.js`), the
 words and language model (`lib/words.js`), the decoder (`lib/decoder.js`), and the written form (`lib/numbers.js`).
-[model/README.md](https://github.com/craigahobbs/picohear/blob/main/model/README.md) describes the model and its training, and [PLAN.md](https://github.com/craigahobbs/picohear/blob/main/PLAN.md) the
+[lib/models/README.md](https://github.com/craigahobbs/picohear/blob/main/lib/models/README.md) describes the model and its training, and [PLAN.md](https://github.com/craigahobbs/picohear/blob/main/PLAN.md) the
 measurements.
 
 
 ## The model's data
 
-The code is MIT-licensed. The network was trained on [LibriSpeech](https://github.com/craigahobbs/picohear/blob/main/model/README.md) (CC BY 4.0 - its authors and
+The code is MIT-licensed. The network was trained on [LibriSpeech](https://github.com/craigahobbs/picohear/blob/main/lib/models/README.md) (CC BY 4.0 - its authors and
 license are in the model card) and on generated speech; the word list and language model are from public-domain
 books.
 
@@ -89,10 +80,10 @@ PicoHear is developed using [javascript-build](https://github.com/craigahobbs/ja
 make commit                         # tests, lint, docs, 100% coverage - and the training package's gate
 ```
 
-The model's data, training, and export (macOS - `say` and `afconvert`; PyTorch on Apple silicon):
+The model's data, training, and export (macOS - `afconvert`, and `say` for the test sets; PyTorch on Apple silicon):
 
 ```sh
 make corpus speech people testset   # the data: downloads/data/ (make clean keeps it; make superclean removes it)
-make train quantize export          # the network: model/picohear.safetensors
-make words                          # the words and language model: model/words.bin
+make train quantize export          # the network: lib/models/networkModel.js (build/model/picohear.safetensors)
+make words                          # the words and language model: lib/models/wordModel.js (build/model/words.bin)
 ```

@@ -53,8 +53,8 @@ help:
 	@echo '  make testset    the test sets: macOS voices and people (LibriSpeech), never trained on ($(DATA_DIR)/test/ - macOS)'
 	@echo '  make train      train the phone network ($(TRAIN_DIR)/run)'
 	@echo '  make quantize   fine-tune it with its weights quantized ($(TRAIN_DIR)/quantized - BITS, default 4)'
-	@echo '  make export     the quantized network, for the package (model/picohear.safetensors)'
-	@echo '  make words      the words and language model, for the package (model/words.bin)'
+	@echo '  make export     the quantized network, for the package (lib/models/networkModel.js - build/model/picohear.safetensors)'
+	@echo '  make words      the words and language model, for the package (lib/models/wordModel.js - build/model/words.bin)'
 
 
 # The data - hours of speech, outside build/ so make clean keeps it (make superclean removes it)
@@ -106,12 +106,19 @@ quantize: build/venv-train.build
 		--people $(DATA_DIR)/people/clips.jsonl --init $(TRAIN_DIR)/run/best.pt --bits $(BITS) --epochs 3 --rate 0.0005
 
 
-# The package's model: the exported network, and the words and language model
+# The package's model: the exported network, and the words and language model - their files in build/model/, and the
+# modules the package imports (lib/models/ - tools/modelModule.js)
 .PHONY: export words
-export: build/venv-train.build
-	$(TRAIN_PYTHON) -m picohear_train.export $(TRAIN_DIR)/quantized/best.pt model/picohear.safetensors --bits $(BITS)
+export: build/venv-train.build | build/npm.build
+	mkdir -p build/model
+	$(TRAIN_PYTHON) -m picohear_train.export $(TRAIN_DIR)/quantized/best.pt build/model/picohear.safetensors --bits $(BITS)
+	$(NODE_SHELL) node tools/modelModule.js build/model/picohear.safetensors lib/models/networkModel.js networkModel \
+		"PicoHear's network (lib/model.js's Hearer) - its safetensors file (train/'s export, make export), as base64"
 
-words: model/words.bin
-model/words.bin: $(DATA_DIR)/sentences.jsonl tools/words.js tools/fillers.js tools/librispeech.js lib/words.js lib/decoder.js \
-		| build/npm.build
-	$(NODE_SHELL) node tools/words.js $(DATA_DIR)/sentences.jsonl $@
+words: lib/models/wordModel.js
+lib/models/wordModel.js: $(DATA_DIR)/sentences.jsonl tools/words.js tools/fillers.js tools/librispeech.js tools/modelModule.js \
+		lib/words.js lib/decoder.js | build/npm.build
+	mkdir -p build/model
+	$(NODE_SHELL) node tools/words.js $(DATA_DIR)/sentences.jsonl build/model/words.bin
+	$(NODE_SHELL) node tools/modelModule.js build/model/words.bin $@ wordModel \
+		"PicoHear's words and language model (lib/words.js's parseWords) - its word file (tools/words.js, make words), as base64"

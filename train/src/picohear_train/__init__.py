@@ -12,7 +12,7 @@ speech (tools/speech.js), measured on people and voices it never hears (tools/te
 - train.py - the training (CTC) and its measurements (phone error rate)
 - evaluate.py - a trained model's phone error rate on each measurement set
 - outputs.py - a trained model's phone log-probabilities for a measurement set (tools/wer.js)
-- export.py - a trained model for lib/model.js (model/picohear.safetensors)
+- export.py - a trained model for lib/model.js (build/model/picohear.safetensors - lib/models/networkModel.js)
 """
 
 import torch

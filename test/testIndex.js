@@ -1,79 +1,101 @@
 // Licensed under the MIT License
 // https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
-import {BANDS, PHONES, PicoHear, encodeWords, phraseModel} from '../lib/index.js';
+import {PHONES, PicoHear, Resampler, SAMPLE_RATE, phraseModel} from '../lib/index.js';
 import {strict as assert} from 'node:assert';
+import {synthesize} from 'picovox';
 import test from 'node:test';
 
 
-// A network that always says AH - its output bias alone (2 channels, a block, 40 classes)
-function sayingAh() {
-    const tensors = {
-        'input.weight': [[2, BANDS, 5], new Array(2 * BANDS * 5).fill(0)],
-        'input.bias': [[2], [0, 0]],
-        'blocks.0.depthwise.weight': [[2, 5], new Array(10).fill(0)],
-        'blocks.0.pointwise.weight': [[2, 2], [0, 0, 0, 0]],
-        'blocks.0.pointwise.bias': [[2], [0, 0]],
-        'output.weight': [[40, 2], new Array(80).fill(0)],
-        'output.bias': [[40], Array.from({'length': 40}, (_unused, ix) => (ix === PHONES.indexOf('AH') + 1 ? 5 : 0))]
-    };
-    let json = JSON.stringify({...Object.fromEntries(Object.entries(tensors).map(([name, [shape]], ix, entries) => {
-        const start = entries.slice(0, ix).reduce((sum, [, [, values]]) => sum + 4 * values.length, 0);
-        return [name, {'dtype': 'F32', shape, 'data_offsets': [start, start + 4 * tensors[name][1].length]}];
-    })), '__metadata__': {'channels': '2', 'dilations': '[1]'}});
-    json += ' '.repeat((8 - (json.length % 8)) % 8);
-    const data = Float32Array.from(Object.values(tensors).flatMap(([, values]) => values));
-    const bytes = new Uint8Array(8 + json.length + data.byteLength);
-    new DataView(bytes.buffer).setBigUint64(0, BigInt(json.length), true);
-    bytes.set(new TextEncoder().encode(json), 8);
-    bytes.set(new Uint8Array(data.buffer), 8 + json.length);
-    return bytes;
+// The package's model, loaded once
+const hear = new PicoHear();
+
+
+// PicoVox saying text at a sample rate - after 0.3 s of quiet, as a voice detector keeps before speech
+async function speech(text, sampleRate = SAMPLE_RATE) {
+    const {samples} = await synthesize(text, {sampleRate});
+    const audio = new Float32Array(Math.round(0.3 * sampleRate) + samples.length);
+    audio.set(samples, Math.round(0.3 * sampleRate));
+    return audio;
 }
 
 
-const WORDS = encodeWords({'words': ['a'], 'phones': ['AH'], 'unigrams': [-1, -1], 'backoffs': {}, 'bigrams': {}});
+test('PicoHear exports', () => {
+    assert.equal(SAMPLE_RATE, 16000);
+    assert.equal(PHONES.length, 39);
+    assert.equal(typeof Resampler, 'function');
+});
 
 
-test('PicoHear.transcribe', () => {
-    const hearer = new PicoHear(sayingAh(), WORDS);
-    assert.equal(hearer.transcribe(new Float32Array(8000)), 'a');
-    assert.equal(hearer.transcribe(new Float32Array(100)), '');
+test('PicoHear.transcribe', async () => {
+    hear.expect([]);
+    assert.equal(hear.transcribe(await speech('Go back.')), 'go back');
 
+    // Numbers as digits; another sample rate
+    assert.equal(hear.transcribe(await speech('Show page two.', 48000), {'sampleRate': 48000}), 'show page 2');
+
+    // Quiet, and too short to hear
+    assert.equal(hear.transcribe(new Float32Array(SAMPLE_RATE)), '');
+    assert.equal(hear.transcribe(new Float32Array(100)), '');
+});
+
+
+test('PicoHear.transcribe - the same audio, changed, is heard again', async () => {
+    const audio = await speech('Go back.');
+    assert.equal(hear.transcribe(audio), 'go back');
+    audio.fill(0);
+    assert.equal(hear.transcribe(audio), '');
+});
+
+
+test('PicoHear.transcribe - errors', () => {
     // Audio that isn't a Float32Array (an AudioBuffer, an array), or isn't finite
     for (const audio of [[0, 0], new Float64Array(8000), {'length': 8000}]) {
-        assert.throws(() => hearer.transcribe(audio), new TypeError('PicoHear: the audio is a Float32Array of 16 kHz samples'));
+        assert.throws(() => hear.transcribe(audio), new TypeError('PicoHear: the audio is a Float32Array'));
     }
-    assert.throws(() => hearer.transcribe(new Float32Array([0, Number.NaN])), /^RangeError: PicoHear: the audio's sample 1 is NaN/);
+    assert.throws(() => hear.transcribe(new Float32Array([0, Number.NaN])), /^RangeError: PicoHear: the audio's sample 1 is NaN/);
+
+    // A sample rate that isn't one (kHz, say)
+    for (const sampleRate of [16, '16000', 200000, Number.NaN]) {
+        assert.throws(
+            () => hear.transcribe(new Float32Array(8000), {sampleRate}),
+            new RangeError(`PicoHear: the sample rate is ${sampleRate}, not from 8000 to 192000`)
+        );
+    }
 });
 
 
-test('PicoHear, the files - Uint8Array or ArrayBuffer', () => {
-    const model = sayingAh();
-    const hearer = new PicoHear(model.buffer, WORDS.slice().buffer);
-    assert.equal(hearer.transcribe(new Float32Array(8000)), 'a');
-    const error = (name) => new TypeError(`PicoHear: the ${name} file's bytes are a Uint8Array or an ArrayBuffer`);
-    assert.throws(() => new PicoHear([...model], WORDS), error('model'));
-    assert.throws(() => new PicoHear(model, 'words.bin'), error('word'));
+test('PicoHear.expect', async () => {
+    // A word the word list hasn't, with its phones
+    const audio = await speech('Open zorbify.', 22050);
+    hear.expect([]);
+    assert.notEqual(hear.transcribe(audio, {'sampleRate': 22050}), 'open zorbify');
+    hear.expect(['Go  back', {'text': 'open zorbify', 'phones': 'OW P AH N | Z AO R B IH F AY'}]);
+    assert.equal(hear.transcribe(audio, {'sampleRate': 22050}), 'open zorbify');
 
-    // The files swapped
-    assert.throws(() => new PicoHear(WORDS, model), /^Error: PicoHear: the model file is truncated or corrupt/);
-    assert.throws(() => new PicoHear(model, model), /^Error: PicoHear: the word file is truncated or corrupt \(not a word file\)$/);
+    // General speech - and none expected
+    assert.notEqual(hear.transcribe(audio, {'sampleRate': 22050, 'expected': false}), 'open zorbify');
+    hear.expect([]);
+    assert.notEqual(hear.transcribe(audio, {'sampleRate': 22050}), 'open zorbify');
+
+    // Their model, made ahead
+    hear.expect(phraseModel([{'text': 'open zorbify', 'phones': 'OW P AH N | Z AO R B IH F AY'}]), {'weight': 0.9});
+    assert.equal(hear.transcribe(audio, {'sampleRate': 22050}), 'open zorbify');
 });
 
 
-test('PicoHear.expect', () => {
-    const hearer = new PicoHear(sayingAh(), WORDS);
-    hearer.expect(phraseModel([{'text': 'uh', 'phones': 'AH'}]));
-    assert.equal(hearer.transcribe(new Float32Array(8000)), 'uh');
-    hearer.expect(phraseModel([{'text': 'a', 'phones': 'AH'}]), 0.5);
-    assert.equal(hearer.transcribe(new Float32Array(8000)), 'a');
-});
-
-
-test('PicoHear.expect - one that fails keeps the phrases before', () => {
-    const hearer = new PicoHear(sayingAh(), WORDS);
-    hearer.expect(phraseModel([{'text': 'uh', 'phones': 'AH'}]));
-    assert.throws(() => hearer.expect(phraseModel([{'text': 'oh', 'phones': 'OW'}]), 2), RangeError);
-    assert.throws(() => hearer.expect({'words': {'oh': 'OW0'}, 'pairs': []}), /isn't one of PHONES/);
-    assert.equal(hearer.transcribe(new Float32Array(8000)), 'uh');
+test('PicoHear.expect - one that fails keeps the phrases before', async () => {
+    const audio = await speech('Open zorbify.');
+    hear.expect([{'text': 'open zorbify', 'phones': 'OW P AH N | Z AO R B IH F AY'}]);
+    assert.throws(() => hear.expect(['go back'], {'weight': 1}), new RangeError("PicoHear: the phrases' weight is 1, not from 0 up to 1"));
+    assert.throws(
+        () => hear.expect(['go to zorbify', 'zorbify qux']),
+        new Error('PicoHear: the phrase "go to zorbify" has words that aren\'t in the word list ("zorbify") - give its phones')
+    );
+    assert.throws(() => hear.expect([{'text': 'zorbo', 'phones': 'Z AO0 R B OW'}]), /isn't one of PHONES/);
+    assert.throws(() => hear.expect([{'text': 'oh no', 'phones': 'OW'}]), /isn't its words, each with its phones/);
+    for (const phrases of ['go back', null, {'words': {}}]) {
+        assert.throws(() => hear.expect(phrases), new TypeError("PicoHear: the phrases are a list, or their model (phraseModel's)"));
+    }
+    assert.equal(hear.transcribe(audio), 'open zorbify');
 });

@@ -9,6 +9,7 @@
 import {Hearer} from '../lib/model.js';
 import {PHONES} from '../lib/decoder.js';
 import {logMel} from '../lib/features.js';
+import {modelFile} from './modelModule.js';
 import process from 'node:process';
 import {readFileSync} from 'node:fs';
 import {readWav} from './wav.js';
@@ -37,7 +38,7 @@ function greedy(logProbs, classes) {
 // Main
 const [modelPath, checkPath] = process.argv.slice(2);
 const check = JSON.parse(readFileSync(checkPath, 'utf8'));
-const hearer = new Hearer(readFileSync(modelPath));
+const hearer = new Hearer(await modelFile(modelPath));
 const started = performance.now();
 const {frames, count} = logMel(readWav(check.wav));
 const featuresMs = performance.now() - started;

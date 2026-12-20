@@ -12,8 +12,10 @@ there when it happens).
 
 - `lib/` - the package: `index.js` (`PicoHear`), `features.js`, `model.js`, `words.js`, `decoder.js`, `numbers.js` -
   tested in `test/` (`make commit` - 100% coverage)
-- `model/` - the package's model: `picohear.safetensors` (the network) and `words.bin` (the words and language model),
-  and its card (`model/README.md`)
+- `lib/models/` - the package's model, as the modules it imports (generated - `tools/modelModule.js`): `networkModel.js`
+  (the network, `picohear.safetensors`) and `wordModel.js` (the words and language model, `words.bin`), each file's
+  bytes as base64; and its card (`lib/models/README.md`). The files themselves are in `build/model/` (`make export`,
+  `make words`); the measuring tools take either.
 
 - `tools/` - Node tools that make the data, with PicoVox's front end and G2P (the labels' one definition):
   `corpus.js` (the books' sentences and their phones), `speech.js` (the training speech - Phonon through Ollama, and
@@ -62,7 +64,7 @@ optimization loop and then their simplification loop.
 
 `make corpus speech people testset` (the data), `make train` (`build/train/run` - log.jsonl, best.pt, and last.pt for
 `--resume`), `make quantize` (the 4-bit fine-tuning, `build/train/quantized`), `make export` and `make words` (the
-package's model, `model/`).
+package's model, `lib/models/`).
 
 ## Conventions
 

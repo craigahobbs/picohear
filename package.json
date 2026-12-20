@@ -2,7 +2,7 @@
     "type": "module",
     "name": "picohear",
     "version": "0.1.0",
-    "description": "PicoHear - speech recognition in pure JavaScript: a two-megabyte model, no dependencies",
+    "description": "PicoHear - speech recognition in pure JavaScript: a two-megabyte model, built in - no dependencies",
     "keywords": [
         "speech-recognition",
         "speech-to-text",
@@ -23,13 +23,10 @@
     "main": "./lib/index.js",
     "exports": {
         ".": "./lib/index.js",
-        "./lib/*": "./lib/*",
-        "./model/*": "./model/*",
         "./package.json": "./package.json"
     },
     "files": [
-        "lib/**/*",
-        "model/*"
+        "lib/**/*"
     ],
     "devDependencies": {
         "c8": "~12.0",

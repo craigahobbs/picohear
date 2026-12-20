@@ -8,13 +8,14 @@
 // The decoder expects the site's phrases (its compiler's phrase model), with their share of the language model
 // --phrase-weight (0 - none: the plain decoder). The decoder's options default to its own (lib/decoder.js's decode).
 //
-//     node tools/commands.js <words.bin> <outputs prefix> [--phrase-weight=<weight>] [--beam=<n>] [--lm-weight=<weight>]
-//         [--word-bonus=<bonus>] [--failures=<count>]
+//     node tools/commands.js <words.bin or lib/models/wordModel.js> <outputs prefix> [--phrase-weight=<weight>] [--beam=<n>]
+//         [--lm-weight=<weight>] [--word-bonus=<bonus>] [--failures=<count>]
 
 import {SITE, siteCommands} from './site.js';
 import {addWords, parseWords} from '../lib/words.js';
 import {Decoder} from '../lib/decoder.js';
 import {createHash} from 'node:crypto';
+import {modelFile} from './modelModule.js';
 import process from 'node:process';
 import {readFileSync} from 'node:fs';
 import {writtenText} from '../lib/numbers.js';
@@ -27,7 +28,7 @@ const args = process.argv.slice(2);
 const option = (name, fallback) => args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
 const [wordsPath, outputs] = args.filter((arg) => !arg.startsWith('--'));
 const compiled = await siteCommands();
-const words = parseWords(readFileSync(wordsPath));
+const words = parseWords(await modelFile(wordsPath));
 let decoder = new Decoder(words);
 if (option('phrase-weight') !== '0') {
     decoder = new Decoder(addWords(words, compiled.expect.words));
