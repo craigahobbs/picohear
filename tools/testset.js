@@ -73,7 +73,8 @@ for (const [voiceIndex, voice] of VOICES.entries()) {
     }
 }
 
-// Commands: the bank's dev phrases, from voice-commands' cache
+// Commands: the bank's dev phrases, from voice-commands' cache - a clip already copied is kept (the cache is in its build/,
+// which its make clean removes)
 const cache = new URL('../../voice-commands/build/cache/', import.meta.url).pathname;
 const bank = JSON.parse(readFileSync(new URL('../../voice-commands/test/bank-dev.json', import.meta.url), 'utf8'));
 const phrases = [...new Set([...Object.values(bank.commands).flat(), ...(bank.none ?? [])].map(
@@ -83,8 +84,9 @@ for (const voice of VOICES) {
     for (const phrase of phrases) {
         const hash = createHash('sha256').update(phrase).digest('hex').slice(0, 16);
         const source = `${cache}${voice.replace(/[^A-Za-z]+/g, '-')}/${hash}.wav`;
-        if (existsSync(source)) {
-            clips.push({'path': `commands/${voiceName(voice)}/${hash}.wav`, 'set': 'commands', voice, source, ...label(phrase)});
+        const path = `commands/${voiceName(voice)}/${hash}.wav`;
+        if (existsSync(source) || existsSync(`${outDir}/${path}`)) {
+            clips.push({path, 'set': 'commands', voice, source, ...label(phrase)});
         }
     }
 }
