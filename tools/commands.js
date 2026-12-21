@@ -2,7 +2,7 @@
 // https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
 // How often the text finds the right command: the decoder's text of each spoken command case (a model's saved outputs
-// for the test set's commands - python -m picohear_train.outputs), written (numbers as digits), matched by
+// for the test set's commands - tools/hear.js --lead-in, as a page hears them), written (numbers as digits), matched by
 // voice-commands' text matcher (../voice-commands - its bank site's commands.json and dev cases, test/bank-dev.json) in
 // the case's context, its slot values checked - and how often a "none" case (not a command, said on the home page) acts.
 // The decoder expects the site's phrases (its compiler's phrase model), with their share of the language model

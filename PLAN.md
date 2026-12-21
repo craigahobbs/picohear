@@ -277,6 +277,19 @@ synthetic speech. Next, if the commands matter more than people: more engines an
 more of each voice's clips in commands' length.
 
 
+## The review before 1.0
+
+2026-12-21 - the whole project reviewed before its first release. The gate passes; the package's model modules are
+build/model/'s files, and the export of run K's checkpoint again is the same file; lib/features.js and lib/model.js
+against PyTorch on a clip - the same greedy phones (log-probabilities within 0.01). The published numbers, measured
+again from the package's model modules (lib/models/), are the same: test-human 18.2% word error (people-dev 17.8%);
+test-commands end to end 87.4% found, 0.5% wrong, 0.6% none acted - and 70.5% found without the lead-in.
+
+- The end to end measurement was a script in build/ (make clean would have removed it): it is now tools/hear.js
+  --lead-in - the validator's quiet noise, 0.3 s before the speech and 0.5 s after; its outputs are the script's, byte
+  for byte.
+
+
 ## Before: people's speech
 
 Runs R (run A's network, people only) and RW (512 channels, people and the generated speech) - restarted from scratch

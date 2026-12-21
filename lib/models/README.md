@@ -39,13 +39,17 @@ LibriSpeech's dev and test sets read left out). 0.98 MB (0.51 MB with brotli).
 
 ## Results
 
-Measured once on speech the training never heard, as the package hears it (the decoder's defaults):
+Measured once on speech the training never heard, as the package hears it (the decoder's defaults - `tools/hear.js`,
+then `tools/wer.js`; the commands with `tools/hear.js --lead-in`, then `tools/commands.js`):
 
 | Test | Result |
 | --- | --- |
 | LibriSpeech test-clean (40 people reading) | 18.2% word error |
 | A banking site's 302 command cases, eight macOS voices (voice-commands' bank), with the 0.3 s of sound before the speech that a page's voice detector keeps | 87.4% found, 0.5% wrong |
 | ... its 64 cases that aren't commands | 0.6% acted on |
+
+Without that sound before the speech - a clip that starts speaking at its first sample - the first phone is often lost:
+70.5% of the commands found.
 
 The macOS voices are engines the training never heard - an earlier network, trained on other macOS voices too, found
 92.0% of their commands; it heard people a little worse (LibriSpeech test-clean 19.1%).

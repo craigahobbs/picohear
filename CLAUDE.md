@@ -19,9 +19,11 @@ there when it happens).
 
 - `tools/` - Node tools that make the data, with PicoVox's front end and G2P (the labels' one definition):
   `corpus.js` (the books' sentences and their phones), `speech.js` (the training speech - its voice sources in
-  `voices/`: Phonon through Ollama, PicoVox, and Kokoro through ONNX Runtime), `people.js` (LibriSpeech), `testset.js` (the test sets), `words.js` (the word file), and the
-  measurements - `hear.js` (the package's outputs for a set), `wer.js`, `commands.js` (with `site.js` -
-  voice-commands' bank site, compiled by its compiler: the commands and the site's phrase model)
+  `voices/`: Phonon through Ollama, PicoVox, and Kokoro through ONNX Runtime), `people.js` (LibriSpeech - with
+  `librispeech.js`), `testset.js` (the test sets), `words.js` (the word file - with `fillers.js`), `modelModule.js` (a
+  model file as its module), and the measurements - `hear.js` (the package's outputs for a set - `--lead-in` for the
+  commands, as a page hears them), `wer.js`, `commands.js` (with `site.js` - voice-commands' bank site, compiled by its
+  compiler: the commands and the site's phrase model), and `parity.js` (the package against PyTorch, on a clip)
 - `train/` - the training, the python-build package `picohear_train` (`train/src/picohear_train/__init__.py` documents
   each module; its unit tests in `train/src/tests/`), run in `build/venv-train` (`make build/venv-train.build` - PyTorch
   and numpy); its data in `train/data/`
