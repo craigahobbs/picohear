@@ -412,6 +412,15 @@ acted 1 -> 2 of 320 ("uh huh" heard "enter"). voice-commands' gate and browser t
 ollama-chat's dev cases 91.0% -> 92.9%, none acted 0 and 0 of 440 - it passes either way; ollama-chat 1.8.1 vendors
 1.0.1.
 
+The bank's match model, after (voice-commands 1.0.1, prepared): "well done" isn't a compliment, so "hold on" heard as it
+doesn't act - the dev cases 91.4% correct (91.7%), none acted 2 of 512 (0.4% - "um" heard "no", "can you hear me" heard
+"can you home"), the held-out cases the same (62.6%, 3 of 1120); its demo site serves 1.0.1. Adventure's dev cases stay
+86.9% - its match model has no gap to fill: of its 239 misses, none was heard right (the bank's: 8 of 208, "well done").
+83 of its 207 not acted on (4.6% of its 1,824 commands; the bank's 55, 2.3%) were heard as a path of the phrase model's
+pairs, start to end, that is no command's phrase - "row the boat" heard "row the bed", "what do I have" heard "what do I
+am" - which only a phrase model with more context than pairs can turn back into phrases; adventure needs 57 more to pass
+90%.
+
 Next - candidates, none decided:
 
 - The network - 11 of the 15.9 points left. Each of these needs the data made again (make corpus speech people - hours)
@@ -419,6 +428,9 @@ Next - candidates, none decided:
   their last); a larger teacher's outputs as the small network's targets (it is limited by its size, not its data); more
   of LibriSpeech (train-clean-360, CC BY 4.0); and more weights - the 2 MB goal's decision.
 - A larger word file (more words and pairs) is the table above's trade: about 2 points for a megabyte.
+- The phrase model with more context than pairs - the expected phrases' triples, or their trie followed while a
+  hypothesis is in a phrase - for the commands heard as pairs that are no phrase (above: adventure's 4.6%, the bank's
+  2.3%). A change to what the decoder is given (voice-commands' compiler makes the pairs), so a release of each.
 
 
 ## Before: People's Speech
