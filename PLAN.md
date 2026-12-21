@@ -1,17 +1,17 @@
-# PicoHear plan
+# PicoHear Plan
 
 The working plan: where the project stands, what is being done now, what comes next, the decisions, and the dead ends.
 Keep it current - a result, a start or a stop, or a decision is written here when it happens.
 
 
-## The goal
+## The Goal
 
 Speech to text in pure JavaScript, about 2 MB in all (network, words, and language model), accurate enough that
 voice-commands' regular expressions on its text find a site's commands - against Moonshine streaming tiny's 49 MB
 (voice-commands' current model).
 
 
-## The scoreboard
+## The Scoreboard
 
 Phone error rate (greedy), on voices the training never hears - val-voice is two held-out Phonon voices (it chooses the
 epoch); macOS is eight macOS voices (another TTS family); people is LibriSpeech's test-clean (40 people reading):
@@ -222,7 +222,7 @@ stores them, their gradients straight through - its 4-bit export matches its flo
 above).
 
 
-## Now: only MIT-compatible training speech
+## Now: Only MIT-Compatible Training Speech
 
 Run P (2026-12-20): every license in the project is MIT, so the model may train only on speech whose license allows
 that - LibriSpeech (CC BY 4.0), Phonon (Apache 2.0), and PicoVox (MIT). The kept network (RWD-q4) heard 19 macOS voices
@@ -277,7 +277,7 @@ synthetic speech. Next, if the commands matter more than people: more engines an
 more of each voice's clips in commands' length.
 
 
-## The review before 1.0
+## The Review Before 1.0
 
 2026-12-21 - the whole project reviewed before its first release. The gate passes; the package's model modules are
 build/model/'s files, and the export of run K's checkpoint again is the same file; lib/features.js and lib/model.js
@@ -307,7 +307,7 @@ test-commands end to end 87.4% found, 0.5% wrong, 0.6% none acted - and 70.5% fo
   a Resampler's rate that isn't a positive number (0 looped forever) threw the engine's errors, or none - now PicoHear's.
 
 
-## Before: people's speech
+## Before: People's Speech
 
 Runs R (run A's network, people only) and RW (512 channels, people and the generated speech) - restarted from scratch
 after a pause (they had reached people 21.5% at epoch 8 and 22.7% at epoch 3). Training now resumes: each epoch saves
@@ -321,7 +321,7 @@ nat). 4.4 MB of JSON (1.0 MB brotli) is now 0.90 MB (0.49 MB brotli, 0.55 MB gzi
 25.7%, people 53.9%). Pruning pairs seen once (--min-count=2): 0.53 MB (0.26 MB brotli), but val-voice 26.7%, people
 54.6%; seen fewer than three times: 0.47 MB, 27.1%, 54.9%. Not pruned, for now.
 
-## The pilot (done)
+## The Pilot (Done)
 
 The first question: can a small network trained only on synthetic voices hear the phones of voices it has never heard?
 No - see runs A to M.
@@ -367,7 +367,7 @@ No - see runs A to M.
   when made again). The runs so far moved there (downloads/train/, and run P's - downloads/train-P/)
 
 
-## Dead ends
+## Dead Ends
 
 Each measured and not kept (above):
 

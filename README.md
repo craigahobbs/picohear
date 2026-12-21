@@ -67,7 +67,7 @@ that isn't its words (or its words and their phones), has a word not in the word
 that aren't `PHONES`, throw an error - a failed `expect` keeps the phrases before.
 
 
-## How it works
+## How It Works
 
 [DESIGN.md](https://github.com/craigahobbs/picohear/blob/main/DESIGN.md) is the design: the front end (`lib/features.js`), the network (`lib/model.js`), the
 words and language model (`lib/words.js`), the decoder (`lib/decoder.js`), and the written form (`lib/numbers.js`).
@@ -75,7 +75,7 @@ words and language model (`lib/words.js`), the decoder (`lib/decoder.js`), and t
 measurements.
 
 
-## The model's data
+## The Model's Data
 
 The code is MIT-licensed. The network was trained on [LibriSpeech](https://github.com/craigahobbs/picohear/blob/main/lib/models/README.md) (CC BY 4.0 - its authors and
 license are in the model card) and on generated speech; the word list and language model are from public-domain

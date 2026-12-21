@@ -2,7 +2,7 @@
 
 Notes for coding agents working in this repository.
 
-## Project overview
+## Project Overview
 
 PicoHear (the npm package `picohear`, to be) - English speech recognition in pure JavaScript, about two megabytes: a
 small network hears phones, and words, a language model, and a decoder turn them into text. Part of the PicoVox family
@@ -63,7 +63,7 @@ coverage, minimal total dependencies, pedantic static analysis, and no unused co
 python-build skills say how each is carried out here. After a meaningful code change, run their profile-guided
 optimization loop and then their simplification loop.
 
-## The pipeline
+## The Pipeline
 
 `make corpus speech people testset` (the data), `make train` (`downloads/train/run` - log.jsonl, best.pt, and last.pt
 for `--resume`), `make quantize` (the 4-bit fine-tuning, `downloads/train/quantized`), `make export` and `make words`

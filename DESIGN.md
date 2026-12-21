@@ -1,11 +1,11 @@
-# PicoHear design
+# PicoHear Design
 
 PicoHear is English speech recognition - speech to text - in pure JavaScript, in about two megabytes. This is its
 design: the idea, the parts, the training, and the measurements that check them. [PLAN.md](PLAN.md) is where the work
 stands.
 
 
-## The idea
+## The Idea
 
 A large speech recognizer's weights learn three things: invariances by brute force (every speaker, microphone, and room
 it has heard, each stored), language (Moonshine's decoder is a language model, its 32K-token tables alone 10M
@@ -37,7 +37,7 @@ teaches that synthesizer - PLAN.md's runs A to M), so the network hears people:
 | A site's commands | The phrases it expects | The decoder, biased toward them |
 
 
-## The parts
+## The Parts
 
 1. **The front end** (code) - 16 kHz audio to log-mel frames: 32 ms windows every 10 ms (the first at the first
    sample, no padding), 80 bands from 60 to 7600 Hz, each band's mean over the utterance removed. A whole utterance at
@@ -62,7 +62,7 @@ teaches that synthesizer - PLAN.md's runs A to M), so the network hears people:
    follows it or another number is beside it.
 
 
-## The training
+## The Training
 
 Two kinds of speech:
 
@@ -90,7 +90,7 @@ The generated speech:
   vocal tract length (the mel bands scaled 0.88 to 1.12); and SpecAugment's masks (time masks at most 80 ms)
 - **Labels** - the sentence's phones; CTC needs no alignment
 
-### The measurements
+### The Measurements
 
 People and voices the training never hears, all of them:
 
