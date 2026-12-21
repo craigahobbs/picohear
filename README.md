@@ -51,7 +51,8 @@ page (bundled, or `picohear` in the page's import map):
   word that isn't has its phones: `{'text': 'open zorbify', 'phones': 'OW P AH N | Z AO R B IH F AY'}` (ARPAbet without
   stress digits - `PHONES` - as PicoVox's pronunciations give them, " | " between words). `phraseModel` makes their
   model ahead (a site's build, say) - of phrases each with its phones, as it has no word list - and `expect` takes it,
-  too. `expect([])` expects nothing.
+  too: how often each word follows another, and two others (`phraseTriples` makes those from a site's own counts -
+  voice-commands' compiler weighs each command the same). `expect([])` expects nothing.
 - **General speech.** `transcribe(audio, {'expected': false})` doesn't favor the expected phrases (a message, dictated).
   Hearing the same audio again - as general speech, after its phrases - reuses the network's work. Its 40,000 words
   are public-domain books' - today's ("email", "website", "app", "video", "download") aren't among them, and a word

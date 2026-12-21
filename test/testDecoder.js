@@ -1,7 +1,7 @@
 // Licensed under the MIT License
 // https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
-import {Decoder, PHONES, phraseModel} from '../lib/decoder.js';
+import {Decoder, PHONES, phraseModel, phraseTriples} from '../lib/decoder.js';
 import {strict as assert} from 'node:assert';
 import test from 'node:test';
 
@@ -133,6 +133,37 @@ test('Decoder.expect - its weight', () => {
 });
 
 
+// Two phrases whose last words are homophones ("two", "too"), the pairs' after "cat" alike - the word two before chooses
+const HOMOPHONE_PHRASES = phraseModel([
+    {'text': 'a cat two', 'phones': 'AH | K AE T | T UW'}, {'text': 'at cat too', 'phones': 'AE T | K AE T | T UW'}
+]);
+
+
+test('Decoder.expect - triples: the two words before choose the next', () => {
+    const decoder = new Decoder(WORDS);
+    decoder.expect(HOMOPHONE_PHRASES);
+    assert.deepEqual(decoder.decode(frames('AH', '-', 'K', 'AE', 'T', '-', 'T', 'UW', '-')), ['a', 'cat', 'two']);
+    assert.deepEqual(decoder.decode(frames('AE', 'T', '-', 'K', 'AE', 'T', '-', 'T', 'UW', '-')), ['at', 'cat', 'too']);
+    assert.ok(Math.abs(decoder.languageModel(1, 4, decoder.tripleAfter(2, 1)) - Math.log(0.03 * Math.exp(-3) + 0.97)) < 1e-9);
+    assert.ok(Math.abs(decoder.languageModel(1, 3, decoder.tripleAfter(2, 1)) - Math.log(0.03 * Math.exp(-3))) < 1e-9);
+    assert.equal(decoder.tripleAfter(1, 4), -1);
+
+    // Without them, the pairs alone - the general model chooses ("two")
+    decoder.expect({'pairs': HOMOPHONE_PHRASES.pairs});
+    assert.deepEqual(decoder.decode(frames('AE', 'T', '-', 'K', 'AE', 'T', '-', 'T', 'UW', '-')), ['at', 'cat', 'two']);
+    assert.equal(decoder.tripleAfter(2, 1), -1);
+});
+
+
+test('Decoder.expect - triples with a word not in the word list are skipped', () => {
+    const decoder = new Decoder(WORDS);
+    const triples = {'contexts': {'zebra': ['a', 0], 'a': ['zebra', 0, 'cat', 0]}, 'distributions': [['zebra', 0.5, 'too', 0.5]]};
+    decoder.expect({'pairs': [['', 'a', 1], ['a', 'cat', 1]], triples});
+    assert.deepEqual(decoder.tripleContexts, new Map([[0 * 7 + 1, 0]]));
+    assert.deepEqual(decoder.tripleNext, [new Map([[4, 0.5]])]);
+});
+
+
 test('Decoder, the blank penalty - a faint phone is heard', () => {
     const decoder = new Decoder(WORDS);
     const logProbs = new Float32Array(40).fill(Math.log(0.05 / 38));
@@ -192,7 +223,26 @@ test('Decoder.expect, look-ahead - an expected word outlasts a likelier one, mid
 test('phraseModel', () => {
     assert.deepEqual(phraseModel([{'text': 'a too', 'phones': 'AH | T UW'}, {'text': 'a cat a', 'phones': 'AH | K AE T | AH'}]), {
         'words': {'a': 'AH', 'too': 'T UW', 'cat': 'K AE T'},
-        'pairs': [['', 'a', 2], ['a', 'too', 1], ['a', 'cat', 1], ['a', '', 1], ['too', '', 1], ['cat', 'a', 1]]
+        'pairs': [['', 'a', 2], ['a', 'too', 1], ['a', 'cat', 1], ['a', '', 1], ['too', '', 1], ['cat', 'a', 1]],
+        'triples': {'contexts': {'': ['a', 0], 'cat': ['a', 1]}, 'distributions': [['cat', 0.5, 'too', 0.5], ['', 1]]}
+    });
+});
+
+
+test('phraseTriples - the two words that narrow the next words, their probabilities to two digits, shared', () => {
+    const pairs = [['', 'a', 1], ['a', 'b', 1], ['a', 'c', 1], ['a', 'd', 1], ['a', 'e', 1], ['b', '', 1]];
+    const triples = [
+        // As many next words as the pairs' (none narrowed), or the second word without pairs: left out
+        ['', 'a', 'b', 1], ['', 'a', 'c', 1], ['', 'a', 'd', 1], ['', 'a', 'e', 1], ['k', 'b', '', 1], ['x', 'y', 'z', 1],
+
+        // In order, to two digits, and the same probabilities shared
+        ['k', 'a', 'd', 1], ['k', 'a', 'b', 2], ['k', 'a', 'c', 1],
+        ['m', 'a', 'b', 4], ['m', 'a', 'c', 2], ['m', 'a', 'd', 2],
+        ['n', 'a', 'c', 1], ['n', 'a', 'b', 2]
+    ];
+    assert.deepEqual(phraseTriples(pairs, triples), {
+        'contexts': {'k': ['a', 0], 'm': ['a', 0], 'n': ['a', 1]},
+        'distributions': [['b', 0.5, 'c', 0.25, 'd', 0.25], ['b', 0.67, 'c', 0.33]]
     });
 });
 

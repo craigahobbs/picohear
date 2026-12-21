@@ -54,11 +54,13 @@ teaches that synthesizer - PLAN.md's runs A to M), so the network hears people:
    LibriSpeech's language model text), the pairs that most change the model kept.
 5. **The decoder** (code) - a beam search for the words whose phones best fit the network's, weighted by the language
    model, and optionally favoring a site's expected phrases (its commands): their model (`phraseModel` - each word's
-   phones, and how often each word follows another), made when the site is built, is mixed into the language model.
-   Of the hypotheses with the same last word at the same phone of the next, only the best goes on (the language model
-   sees one word back, so their futures are the same - the beam holds different ones), and a blank costs a little (the
-   network says "no new phone" too readily). Its text is spoken-form words - lowercase, numbers as words, as they're
-   heard.
+   phones, how often each word follows another, and the next words after two words where the two narrow them - "the"
+   after "take" is followed by what can be taken), made when the site is built, is mixed into the language model. Of
+   the hypotheses with the same future at the same phone of the next word, only the best goes on - the same last word
+   (the language model sees one word back) and the same expected words after the last two (the phrases' two words
+   that share their next words share one distribution) - so the beam holds different futures. A blank costs a little
+   (the network says "no new phone" too readily). Its text is spoken-form words - lowercase, numbers as words, as
+   they're heard.
 6. **The written form** (code, `lib/numbers.js`) - the spoken numbers as digits: "transfer one hundred dollars" is
    "transfer 100 dollars", "two point five" is "2.5". It inverts PicoVox's `numberWords` - its tests turn every number
    PicoVox says, to a million, back into its digits. A lone "one" stays a word ("which one", "no one") unless a unit

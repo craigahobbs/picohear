@@ -78,8 +78,11 @@ test('PicoHear.expect', async () => {
     hear.expect([]);
     assert.notEqual(hear.transcribe(audio, {'sampleRate': 22050}), 'open zorbify');
 
-    // Their model, made ahead
-    hear.expect(phraseModel([{'text': 'open zorbify', 'phones': 'OW P AH N | Z AO R B IH F AY'}]), {'weight': 0.9});
+    // Their model, made ahead - with its triples, or without (a site's build before them)
+    const model = phraseModel([{'text': 'open zorbify', 'phones': 'OW P AH N | Z AO R B IH F AY'}]);
+    hear.expect(model, {'weight': 0.9});
+    assert.equal(hear.transcribe(audio, {'sampleRate': 22050}), 'open zorbify');
+    hear.expect({'words': model.words, 'pairs': model.pairs});
     assert.equal(hear.transcribe(audio, {'sampleRate': 22050}), 'open zorbify');
 });
 
@@ -94,7 +97,12 @@ test('PicoHear.expect - one that fails keeps the phrases before', async () => {
     );
     assert.throws(() => hear.expect([{'text': 'zorbo', 'phones': 'Z AO0 R B OW'}]), /isn't one of PHONES/);
     assert.throws(() => hear.expect([{'text': 'oh no', 'phones': 'OW'}]), /isn't its words, each with its phones/);
-    for (const phrases of ['go back', null, {'words': {}}, {'words': null, 'pairs': []}]) {
+    const bad = [
+        'go back', null, {'words': {}}, {'words': null, 'pairs': []}, {'words': {}, 'pairs': [], 'triples': null},
+        {'words': {}, 'pairs': [], 'triples': {'contexts': null, 'distributions': []}},
+        {'words': {}, 'pairs': [], 'triples': {'contexts': {}}}
+    ];
+    for (const phrases of bad) {
         assert.throws(() => hear.expect(phrases), new TypeError("PicoHear: the phrases are a list, or their model (phraseModel's)"));
     }
     for (const phrase of [null, 42, {'text': 'go back'}]) {
