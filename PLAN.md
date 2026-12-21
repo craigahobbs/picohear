@@ -515,20 +515,21 @@ Next - candidates, none decided (the network is being worked on - below):
 
 2026-12-21, started - the network is 11 of the 15.9 points of word error left (the user's decision: improve it). It
 hears its own training speech almost as badly as new people's (11.7% and 12.9%, RW-q4), so it is short of weights, or of
-training, not of speech. In order:
+training, not of speech. The data was made again from scratch - 127.2 hours to train on (people 100.6, generated 26.6),
+with PicoVox pinned at 2.0.13 (912 of the corpus's 51,927 sentences have other phones than 2.0.10's). What a new network
+has to beat is the released one (K-q4), measured again on the dev sets: people-dev's word error 15.9%, and commands-dev
+end to end 88.6% found, 3 of 512 none acted. In order (revised before the first run - full runs of about 2 hours for
+each candidate would have taken days):
 
-1. The baseline, made again: the data from scratch (PicoVox pinned at 2.0.13 - 912 of the corpus's 51,927 sentences
-   have other phones than 2.0.10's), and run K's recipe twice, with two seeds (train.py --seed) - what a difference
-   between two runs means. Every run is measured on the dev sets after its 4-bit tuning, as the package hears:
-   people-dev's word error, and commands-dev end to end; the test sets once, at the end.
-2. More weights in the same bytes: with its scales a weight is 4.5 bits at 4 bits and 3.5 at 3, so 1.04 MB holds 2.3M
-   weights at 3 bits - 14 blocks of 384 channels, not 11 (the export and lib/model.js take 3 bits already). First the
-   baseline tuned at 3 bits: if it loses less than half a point, then the 14 blocks.
-3. Longer training with averaged weights (train.py --average, 40 epochs) - every run's best epoch was near its last.
-4. An intermediate CTC loss (train.py --intermediate) - a second loss at the middle block, its output layer the
-   training's alone.
-5. The block, at about the same size: longer depthwise kernels, SiLU for ReLU, and squeeze-and-excitation (the
-   utterance's average scales each channel) - lib/model.js, the export, and parity.js change with it.
+1. Screening - each candidate alone, 6 epochs, against two baselines (run K's recipe, two seeds: their difference is
+   what doesn't count), by people-dev's phone error: an intermediate CTC loss (train.py --intermediate 0.3 - a second
+   loss at the middle block), a learning rate of 0.004 (0.002 was never swept), 14 blocks (not 11), depthwise kernels
+   of 9 (not 5), SiLU for ReLU, and squeeze-and-excitation (the utterance's average scales each block's channels). Each
+   run measures its weights' average, too (--average 0.9995 - averaging doesn't change the training).
+2. 3 bits: with its scales a weight is 4.5 bits at 4 bits and 3.5 at 3, so 1.04 MB holds 2.3M weights at 3 bits - the
+   14 blocks - if they gain more than the bit loses (a baseline tuned at each).
+3. The winners together, 6 epochs, then one full run - 40 epochs, with averaged weights (every run's best epoch was near
+   its last) - tuned, and measured as the package hears. The test sets once, if it is kept.
 
 Not started, each the user's decision: a larger teacher's outputs as the small network's targets (with train-clean-360,
 CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 points above); people at their own
