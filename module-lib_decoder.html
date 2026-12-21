@@ -109,7 +109,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line18">line 18</a>
+        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line19">line 19</a>
     </li></ul></dd>
     
 
@@ -146,7 +146,7 @@
 
 <div class="description">
     <p>The model of expected phrases (a site's commands - Decoder.expect's): their words' phones, and how often each word
-follows another ('' is a phrase's start, as the word before, and its end, as the next word)</p>
+follows another, and two others ('' is a phrase's start, as the word before, and its end, as the next word)</p>
 </div>
 
 
@@ -240,7 +240,7 @@ in its word list)</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line65">line 65</a>
+        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line147">line 147</a>
     </li></ul></dd>
     
 
@@ -333,6 +333,186 @@ in its word list)</p></td>
     <dd>
         
 <span class="param-type">PhraseModel</span>
+
+
+    </dd>
+</dl>
+
+    
+
+
+
+
+
+        
+            
+
+    
+
+    
+    <h4 class="name" id=".phraseTriples"><span class="type-signature">(static) </span>phraseTriples<span class="signature">(pairs, triples)</span><span class="type-signature"> &rarr; {PhraseTriples}</span></h4>
+    
+
+    
+
+
+
+<div class="description">
+    <p>The triples of a phrase model (PhraseModel's - a site's build makes them, from its phrases): each two words' next
+words' probabilities, where the two narrow them (fewer next words than the pairs have after the second word - otherwise
+the pairs' are close), each to two digits, two words with the same probabilities sharing them</p>
+</div>
+
+
+
+
+
+
+
+
+
+    <h5>Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>pairs</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Array.&lt;Array></span>
+
+
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"><p>How often each word follows another - [word, next word, count]</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>triples</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Array.&lt;Array></span>
+
+
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"><p>How often each word follows two others - [word, word, next word, count]</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+<dl class="details">
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line108">line 108</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5>Returns:</h5>
+
+        
+
+
+<dl>
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">PhraseTriples</span>
 
 
     </dd>
@@ -481,7 +661,7 @@ in its word list)</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line37">line 37</a>
+        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line70">line 70</a>
     </li></ul></dd>
     
 
@@ -538,6 +718,8 @@ in its word list)</p></td>
         <th>Type</th>
 
         
+        <th>Attributes</th>
+        
 
         
 
@@ -563,6 +745,12 @@ in its word list)</p></td>
             </td>
 
             
+                <td class="attributes">
+                
+
+                
+                </td>
+            
 
             
 
@@ -586,10 +774,47 @@ in its word list)</p></td>
             </td>
 
             
+                <td class="attributes">
+                
+
+                
+                </td>
+            
 
             
 
             <td class="description last"><p>How often each word follows another - [word, next word, count]</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>triples</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">PhraseTriples</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+                </td>
+            
+
+            
+
+            <td class="description last"><p>The next words after two words (phraseTriples') - without them, after one</p></td>
         </tr>
 
     
@@ -628,7 +853,155 @@ in its word list)</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line46">line 46</a>
+        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line79">line 79</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+            
+                
+<h4 class="name" id="~PhraseTriples">PhraseTriples</h4>
+
+
+
+
+<div class="description">
+    <p>The next words after two words (phraseTriples'): each two words' next words, as one of the distributions</p>
+</div>
+
+
+
+    <h5>Type:</h5>
+    <ul>
+        <li>
+            
+<span class="param-type">Object</span>
+
+
+        </li>
+    </ul>
+
+
+
+
+
+    <h5 class="subsection-title">Properties:</h5>
+
+    
+
+<table class="props">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>contexts</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Object.&lt;string, Array></span>
+
+
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"><p>Each first word's second words, each with its next words' distribution
+(its index) - [second word, distribution, second word, distribution, ...]</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>distributions</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Array.&lt;Array></span>
+
+
+            
+            </td>
+
+            
+
+            
+
+            <td class="description last"><p>The next words' probabilities - [word, probability, word, probability, ...]</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+<dl class="details">
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line89">line 89</a>
     </li></ul></dd>
     
 

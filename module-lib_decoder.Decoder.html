@@ -143,7 +143,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line99">line 99</a>
+        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line187">line 187</a>
     </li></ul></dd>
     
 
@@ -569,7 +569,7 @@ blank a little too readily)</p></td>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line237">line 237</a>
+        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line367">line 367</a>
     </li></ul></dd>
     
 
@@ -636,11 +636,11 @@ blank a little too readily)</p></td>
 
 <div class="description">
     <p>Favor expected phrases (a site's commands): the language model becomes a mixture of itself and the phrases' own
-bigram model - a phrase's next word is likelier, and any other word's probability is multiplied by 1 - weight (0.03
-by default). The look-ahead follows: a
-partial word after a context is the better of its general estimate (the general model's share of it) and its
-phrases' next words' at or below it - so a rare expected word (&quot;dollars&quot; after &quot;fifty&quot;) isn't pruned before its
-end.</p>
+model - a phrase's next word is likelier, and any other word's probability is multiplied by 1 - weight (0.07 or
+0.03 by default). The phrases' model is their pairs' (the next word after one), or after two words where it has
+their triples. The look-ahead follows: a partial word after a context is the better of its general estimate (the general
+model's share of it) and its phrases' next words' at or below it - so a rare expected word (&quot;dollars&quot; after
+&quot;fifty&quot;) isn't pruned before its end.</p>
 </div>
 
 
@@ -667,8 +667,6 @@ end.</p>
         <th>Attributes</th>
         
 
-        
-        <th>Default</th>
         
 
         <th class="last">Description</th>
@@ -703,13 +701,9 @@ end.</p>
             
 
             
-                <td class="default">
-                
-                </td>
-            
 
-            <td class="description last"><p>The phrases' model (phraseModel's) - its pairs with a word not in the word list are
-skipped</p></td>
+            <td class="description last"><p>The phrases' model (phraseModel's) - its pairs and triples with a word not in the word
+list are skipped</p></td>
         </tr>
 
     
@@ -741,15 +735,10 @@ skipped</p></td>
             
 
             
-                <td class="default">
-                
-                    0.97
-                
-                </td>
-            
 
-            <td class="description last"><p>The phrases' share of the mixture, from 0 up to (not including) 1 (chosen on the
-bank site's commands: more finds more commands, and acts on more speech that isn't one)</p></td>
+            <td class="description last"><p>The phrases' share of the mixture, from 0 up to (not including) 1 - by default 0.93 if
+the model has triples, 0.97 if not (chosen on commands-dev and the sites' dev cases: more finds more commands,
+and acts on more speech that isn't one - triples hold the phrases more closely, as more weight does)</p></td>
         </tr>
 
     
@@ -790,7 +779,7 @@ bank site's commands: more finds more commands, and acts on more speech that isn
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line173">line 173</a>
+        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line265">line 265</a>
     </li></ul></dd>
     
 
@@ -855,7 +844,7 @@ bank site's commands: more finds more commands, and acts on more speech that isn
     
 
     
-    <h4 class="name" id="languageModel"><span class="type-signature"></span>languageModel<span class="signature">(context, word)</span><span class="type-signature"> &rarr; {number}</span></h4>
+    <h4 class="name" id="languageModel"><span class="type-signature"></span>languageModel<span class="signature">(context, word, triple<span class="signature-attributes">opt</span>)</span><span class="type-signature"> &rarr; {number}</span></h4>
     
 
     
@@ -864,7 +853,253 @@ bank site's commands: more finds more commands, and acts on more speech that isn
 
 <div class="description">
     <p>The language model's log-probability of a word after another (the boundary - words.length - is the sentence's
-start as the context, and its end as the word)</p>
+start as the context, and its end as the word), and the two before it (the phrases' triple, if they have one)</p>
+</div>
+
+
+
+
+
+
+
+
+
+    <h5>Parameters:</h5>
+    
+
+<table class="params">
+    <thead>
+    <tr>
+        
+        <th>Name</th>
+        
+
+        <th>Type</th>
+
+        
+        <th>Attributes</th>
+        
+
+        
+        <th>Default</th>
+        
+
+        <th class="last">Description</th>
+    </tr>
+    </thead>
+
+    <tbody>
+    
+
+        <tr>
+            
+                <td class="name"><code>context</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">number</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>The previous word's index</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>word</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">number</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                </td>
+            
+
+            <td class="description last"><p>The word's index</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>triple</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">number</span>
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    -1
+                
+                </td>
+            
+
+            <td class="description last"><p>The phrases' next words after the two words before (tripleAfter's), or -1 (none)</p></td>
+        </tr>
+
+    
+    </tbody>
+</table>
+
+
+
+
+
+
+<dl class="details">
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+
+    
+    <dt class="tag-source">Source:</dt>
+    <dd class="tag-source"><ul class="dummy"><li>
+        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line344">line 344</a>
+    </li></ul></dd>
+    
+
+    
+
+    
+
+    
+</dl>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<h5>Returns:</h5>
+
+        
+
+
+<dl>
+    <dt>
+        Type
+    </dt>
+    <dd>
+        
+<span class="param-type">number</span>
+
+
+    </dd>
+</dl>
+
+    
+
+
+
+
+
+        
+            
+
+    
+
+    
+    <h4 class="name" id="tripleAfter"><span class="type-signature"></span>tripleAfter<span class="signature">(context, word)</span><span class="type-signature"> &rarr; {number}</span></h4>
+    
+
+    
+
+
+
+<div class="description">
+    <p>The phrases' next words after two words - their distribution's index (expect's triples), or -1 if the phrases
+have none (the next words are the pairs' after the second word)</p>
 </div>
 
 
@@ -916,7 +1151,7 @@ start as the context, and its end as the word)</p>
 
             
 
-            <td class="description last"><p>The previous word's index</p></td>
+            <td class="description last"><p>The first word's index</p></td>
         </tr>
 
     
@@ -939,7 +1174,7 @@ start as the context, and its end as the word)</p>
 
             
 
-            <td class="description last"><p>The word's index</p></td>
+            <td class="description last"><p>The second word's index</p></td>
         </tr>
 
     
@@ -980,7 +1215,7 @@ start as the context, and its end as the word)</p>
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line214">line 214</a>
+        <a href="decoder.js.html">decoder.js</a>, <a href="decoder.js.html#line330">line 330</a>
     </li></ul></dd>
     
 

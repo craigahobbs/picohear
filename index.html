@@ -84,7 +84,8 @@ the speech's first sample often loses its first word (the banking site's command
 word that isn't has its phones: <code>{'text': 'open zorbify', 'phones': 'OW P AH N | Z AO R B IH F AY'}</code> (ARPAbet without
 stress digits - <code>PHONES</code> - as PicoVox's pronunciations give them, &quot; | &quot; between words). <code>phraseModel</code> makes their
 model ahead (a site's build, say) - of phrases each with its phones, as it has no word list - and <code>expect</code> takes it,
-too. <code>expect([])</code> expects nothing.</li>
+too: how often each word follows another, and two others (<code>phraseTriples</code> makes those from a site's own counts -
+voice-commands' compiler weighs each command the same). <code>expect([])</code> expects nothing.</li>
 <li><strong>General speech.</strong> <code>transcribe(audio, {'expected': false})</code> doesn't favor the expected phrases (a message, dictated).
 Hearing the same audio again - as general speech, after its phrases - reuses the network's work. Its 40,000 words
 are public-domain books' - today's (&quot;email&quot;, &quot;website&quot;, &quot;app&quot;, &quot;video&quot;, &quot;download&quot;) aren't among them, and a word
@@ -92,7 +93,7 @@ the expected phrases add is heard only with them.</li>
 <li><strong>In a worker.</strong> <code>transcribe</code> takes about 6% of the utterance's length (Node, an Apple M3 Max: 120 ms for two
 seconds), and longer on a phone - run it in a Web Worker so the page doesn't pause. It needs nothing of the page.</li>
 <li><strong>Its cost.</strong> The package is 2.8 MB of JavaScript - the model's 2 MB as base64 (1.7 MB with gzip or brotli).
-Loading takes about a tenth of a second and 60 MB of memory; each <code>expect</code> about 50 ms, and its phrases 40 MB more
+Loading takes about a tenth of a second and 60 MB of memory; each <code>expect</code> about 60 ms, and its phrases 40 MB more
 (a second decoder).</li>
 </ul>
 <p>Audio that isn't a <code>Float32Array</code>, has a sample that isn't a number, or has a sample rate out of range, and a phrase
