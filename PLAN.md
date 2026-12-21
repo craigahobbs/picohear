@@ -502,17 +502,37 @@ adventure acts on 7 - 1.1%, over voice-commands' 1%). Measured once, 1.0.1's def
 
 Released in order - voice-commands' compiler imports phraseTriples: picohear 1.1.0, then voice-commands 1.1.0 (with
 picohear ~1.1 - its unpublished 1.0.1 folded in), both published; voice-commands' demo and adventure's site redeployed
-with both, and ollama-chat 1.8.3 prepared (its voice files vendored from them).
+with both, and ollama-chat 1.8.3 published (its voice files vendored from them).
 
-Next - candidates, none decided:
+Next - candidates, none decided (the network is being worked on - below):
 
-- The network - 11 of the 15.9 points left. Each of these needs the data made again (make corpus speech people - hours)
-  and a run (about 2.3 h), and none is measured: longer training with averaged weights (the runs' best epochs were near
-  their last); a larger teacher's outputs as the small network's targets (it is limited by its size, not its data); more
-  of LibriSpeech (train-clean-360, CC BY 4.0); and more weights - the 2 MB goal's decision.
 - A larger word file (more words and pairs) is the table above's trade: about 2 points for a megabyte.
 - Ordinal numbers in the match model ("the first conversation" - a number slot's words are numbers): voice-commands'
   compiler and matcher - 16 of ollama-chat's second batch.
+
+
+## Now: The Network Again
+
+2026-12-21, started - the network is 11 of the 15.9 points of word error left (the user's decision: improve it). It
+hears its own training speech almost as badly as new people's (11.7% and 12.9%, RW-q4), so it is short of weights, or of
+training, not of speech. In order:
+
+1. The baseline, made again: the data from scratch (PicoVox pinned at 2.0.13 - 912 of the corpus's 51,927 sentences
+   have other phones than 2.0.10's), and run K's recipe twice, with two seeds (train.py --seed) - what a difference
+   between two runs means. Every run is measured on the dev sets after its 4-bit tuning, as the package hears:
+   people-dev's word error, and commands-dev end to end; the test sets once, at the end.
+2. More weights in the same bytes: with its scales a weight is 4.5 bits at 4 bits and 3.5 at 3, so 1.04 MB holds 2.3M
+   weights at 3 bits - 14 blocks of 384 channels, not 11 (the export and lib/model.js take 3 bits already). First the
+   baseline tuned at 3 bits: if it loses less than half a point, then the 14 blocks.
+3. Longer training with averaged weights (train.py --average, 40 epochs) - every run's best epoch was near its last.
+4. An intermediate CTC loss (train.py --intermediate) - a second loss at the middle block, its output layer the
+   training's alone.
+5. The block, at about the same size: longer depthwise kernels, SiLU for ReLU, and squeeze-and-excitation (the
+   utterance's average scales each channel) - lib/model.js, the export, and parity.js change with it.
+
+Not started, each the user's decision: a larger teacher's outputs as the small network's targets (with train-clean-360,
+CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 points above); people at their own
+microphones (Common Voice, CC0 - nothing measures them today); and more than 2 MB.
 
 
 ## Before: People's Speech
@@ -577,6 +597,10 @@ No - see runs A to M.
   blank costs 1 (decode's blankPenalty); the language model's weight is 0.8 (0.7), the phrases' weight still 0.97 -
   chosen on people-dev and commands-dev: people's word error 17.8% -> 15.9% (test-human 18.2% -> 16.2%), the commands
   found 79.3% -> 86.1% (test-commands 87.4% -> 91.7%), the same size and speed
+
+- 2026-12-21 - PicoVox is pinned exactly (2.0.13): its G2P makes the training's labels and the word file's phones, so
+  another version of it is another model's data. The transcribe tests say "Go back to the start." - run K's network
+  hears 2.0.13's new voice saying "Go back." as "the back"
 
 
 ## Dead Ends
