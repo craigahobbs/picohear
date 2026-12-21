@@ -18,8 +18,8 @@ there when it happens).
   `make words`); the measuring tools take either.
 
 - `tools/` - Node tools that make the data, with PicoVox's front end and G2P (the labels' one definition):
-  `corpus.js` (the books' sentences and their phones), `speech.js` (the training speech - Phonon through Ollama, and
-  PicoVox), `people.js` (LibriSpeech), `testset.js` (the test sets), `words.js` (the word file), and the
+  `corpus.js` (the books' sentences and their phones), `speech.js` (the training speech - its voice sources in
+  `voices/`: Phonon through Ollama, PicoVox, and Kokoro through ONNX Runtime), `people.js` (LibriSpeech), `testset.js` (the test sets), `words.js` (the word file), and the
   measurements - `hear.js` (the package's outputs for a set), `wer.js`, `commands.js` (with `site.js` -
   voice-commands' bank site, compiled by its compiler: the commands and the site's phrase model)
 - `train/` - the training, the python-build package `picohear_train` (`train/src/picohear_train/__init__.py` documents
@@ -71,7 +71,8 @@ package's model, `lib/models/`).
 - Code style: 4-space indent, single-quoted strings and object keys, a short comment above each function and block,
   descriptive names, lines at most 140 characters
 - Training only on speech whose license lets the model be MIT: people's (LibriSpeech train-clean-100, CC BY 4.0) and
-  generated (Phonon - Apache 2.0 - and PicoVox); never macOS's voices (personal, non-commercial use), which only measure;
+  generated (the voice sources, tools/voices/: Phonon and Kokoro - Apache 2.0 - and PicoVox); never macOS's voices
+  (personal, non-commercial use), which only measure;
   measuring only on people and voices the training never hears - the test sets choose nothing (the best epoch and the
   decoder's settings are chosen by people-dev, LibriSpeech's dev-clean)
 - Stop a process by its PID (never `pkill -f` with a pattern)

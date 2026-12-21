@@ -73,9 +73,13 @@ The generated speech:
 
 - **Texts** - the pinned Project Gutenberg books (train/data/books.json, PicoVox's pins), each sentence's words and
   phones as PicoVox's front end says them (tools/corpus.js)
-- **Voices** - Phonon (a local TTS model through Ollama - Apache 2.0, its model and voices): its 25 standard British
-  and American voices and 12 characters; and PicoVox (MIT): its 12 voices in its 11 styles, at rates of 0.8 to 1.3
-  (tools/speech.js). Not macOS's voices - their license is for personal, non-commercial use; they only measure
+- **Voices** - the voice sources (tools/voices/, tools/speech.js): Phonon (a local TTS model through Ollama - Apache
+  2.0, its model and voices): its 25 standard British and American voices and 12 characters; PicoVox (MIT): its 12
+  voices in its 11 styles, at rates of 0.8 to 1.3; and Kokoro (Kokoro-82M - Apache 2.0, its model and voices, downloaded
+  at a pinned revision when it speaks; ONNX Runtime, MIT, installed for it in build/speech/): its 28 American and
+  British voices, speaking the corpus's phones with their stress (so a clip's phones are what was said), at rates of
+  0.9 to 1.15. A source is a module - adding or swapping one (better voices) is a module and a line in tools/speech.js.
+  Not macOS's voices - their license is for personal, non-commercial use; they only measure
 - **Short utterances** - fragments of one to four words of the training sentences, as commands are short
 - **Variation**, generated on the GPU (train/src/picohear_train/augment.py) - speed 0.85 to 1.15; silence before and
   after (0 to 0.6 s); another talker underneath (a fifth, 10 to 30 dB down); reverb (half: RT60 0.1 to 0.7 s,
@@ -92,7 +96,7 @@ People and voices the training never hears, all of them:
 - **test-human** - LibriSpeech's test-clean (40 others again) - the measure (tools/testset.js)
 - **test-general** - held-out sentences spoken by eight macOS voices (tools/testset.js)
 - **test-commands** - voice-commands' bank dev phrases, the same eight voices
-- **val-voice** - two of Phonon's voices held out (Bryony and Teddy)
+- **val-voice** - two of Phonon's voices held out (Bryony and Teddy), and two of Kokoro's (am_michael and bf_isabella)
 
 The phone error rate (greedy decoding) first; then, with the words and language model, the word error rate; then the
 commands found in the text.
