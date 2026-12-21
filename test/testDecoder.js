@@ -144,14 +144,16 @@ test('Decoder.expect - triples: the two words before choose the next', () => {
     decoder.expect(HOMOPHONE_PHRASES);
     assert.deepEqual(decoder.decode(frames('AH', '-', 'K', 'AE', 'T', '-', 'T', 'UW', '-')), ['a', 'cat', 'two']);
     assert.deepEqual(decoder.decode(frames('AE', 'T', '-', 'K', 'AE', 'T', '-', 'T', 'UW', '-')), ['at', 'cat', 'too']);
-    assert.ok(Math.abs(decoder.languageModel(1, 4, decoder.tripleAfter(2, 1)) - Math.log(0.03 * Math.exp(-3) + 0.97)) < 1e-9);
-    assert.ok(Math.abs(decoder.languageModel(1, 3, decoder.tripleAfter(2, 1)) - Math.log(0.03 * Math.exp(-3))) < 1e-9);
+    assert.ok(Math.abs(decoder.languageModel(1, 4, decoder.tripleAfter(2, 1)) - Math.log(0.07 * Math.exp(-3) + 0.93)) < 1e-9);
+    assert.ok(Math.abs(decoder.languageModel(1, 3, decoder.tripleAfter(2, 1)) - Math.log(0.07 * Math.exp(-3))) < 1e-9);
     assert.equal(decoder.tripleAfter(1, 4), -1);
+    assert.equal(decoder.phraseWeight, 0.93);
 
-    // Without them, the pairs alone - the general model chooses ("two")
+    // Without them, the pairs alone - the general model chooses ("two") - and their weight
     decoder.expect({'pairs': HOMOPHONE_PHRASES.pairs});
     assert.deepEqual(decoder.decode(frames('AE', 'T', '-', 'K', 'AE', 'T', '-', 'T', 'UW', '-')), ['at', 'cat', 'two']);
     assert.equal(decoder.tripleAfter(2, 1), -1);
+    assert.equal(decoder.phraseWeight, 0.97);
 });
 
 
