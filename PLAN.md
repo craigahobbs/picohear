@@ -288,6 +288,11 @@ test-commands end to end 87.4% found, 0.5% wrong, 0.6% none acted - and 70.5% fo
 - The end to end measurement was a script in build/ (make clean would have removed it): it is now tools/hear.js
   --lead-in - the validator's quiet noise, 0.3 s before the speech and 0.5 s after; its outputs are the script's, byte
   for byte.
+- Phonon's checkpoint is pinned (tools/voices/phonon.js - digest 58f58601e4e8, PicoVox's pin): that checkpoint and its
+  voices are Apache 2.0 (ollama show phonon --license - both licenses), and the speech tool asked for "phonon",
+  whichever checkpoint Ollama had.
+- The package's errors: a phrase that isn't its words (or its words and their phones), phrases that aren't a list, and
+  a Resampler's rate that isn't a positive number (0 looped forever) threw the engine's errors, or none - now PicoHear's.
 
 
 ## Before: people's speech

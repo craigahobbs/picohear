@@ -73,8 +73,8 @@ The generated speech:
 
 - **Texts** - the pinned Project Gutenberg books (train/data/books.json, PicoVox's pins), each sentence's words and
   phones as PicoVox's front end says them (tools/corpus.js)
-- **Voices** - the voice sources (tools/voices/, tools/speech.js): Phonon (a local TTS model through Ollama - Apache
-  2.0, its model and voices): its 25 standard British and American voices and 12 characters; PicoVox (MIT): its 12
+- **Voices** - the voice sources (tools/voices/, tools/speech.js): Phonon (a local TTS model through Ollama, pinned by
+  its checkpoint's digest - Apache 2.0, its model and voices): its 25 standard British and American voices and 12 characters; PicoVox (MIT): its 12
   voices in its 11 styles, at rates of 0.8 to 1.3; and Kokoro (Kokoro-82M - Apache 2.0, its model and voices, downloaded
   at a pinned revision when it speaks; ONNX Runtime, MIT, installed for it in build/speech/): its 28 American and
   British voices, speaking the corpus's phones with their stress (so a clip's phones are what was said), at rates of

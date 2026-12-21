@@ -18,8 +18,8 @@ licensed to allow it:
   Chen, Povey, and Khudanpur, "LibriSpeech: an ASR corpus based on public domain audio books", ICASSP 2015;
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) - the network was trained on it, unchanged but for its
   features)
-- generated: the corpus's sentences (below) spoken by Phonon (a local text-to-speech model, through Ollama - Apache 2.0,
-  its model and voices), [PicoVox](https://github.com/craigahobbs/picovox) (MIT), and
+- generated: the corpus's sentences (below) spoken by [Phonon](https://ollama.com/library/phonon) (Gradium's local
+  text-to-speech model, through Ollama - its checkpoint `58f58601e4e8`: Apache 2.0, its model and voices), [PicoVox](https://github.com/craigahobbs/picovox) (MIT), and
   [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Kokoro-82M by hexgrad - Apache 2.0, its model and voices; its
   card says it was trained on permissive or non-copyrighted audio, some of it synthetic) voices - 26.5 hours; not
   macOS's, whose license is for personal, non-commercial use (they only measure, below)
