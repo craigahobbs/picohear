@@ -312,6 +312,72 @@ test-commands end to end 87.4% found, 0.5% wrong, 0.6% none acted - and 70.5% fo
   a Resampler's rate that isn't a positive number (0 looped forever) threw the engine's errors, or none - now PicoHear's.
 
 
+## After 1.0: Where the Word Error Is
+
+2026-12-21 - general speech's accuracy, investigated with what the superclean left: the package's model, its saved
+outputs for people-dev, test-human, and test-commands (tools/hear.js's - in the session's scratch folder), and
+LibriSpeech's language model text, downloaded again. No speech and no checkpoint, so nothing here retrains. The decoder
+was a scratch copy - lib/ is as released. People-dev chose; test-human was measured once for a row.
+
+Where people-dev's 17.8% is (substitutions 13.2%, deletions 2.0%, insertions 2.5%):
+
+- The network's hearing is most of it: with perfect phones (each labeled phone a frame, a blank between) the decoder's
+  word error is 4.4% - 2.1% with people-dev's 600 missing words added. The network's greedy phone error is 11.0%
+  (deletions 2.6%, insertions 1.4%); over the runs, a point of phone error has been about 1.2 points of word error.
+- The search: beam 64 17.8%, 128 17.1%, 256 16.8%, 512 16.5%, 1024 16.4% - and better words are often in the beam (the
+  best of the 64 best hypotheses: 13.2%; of the 256 best: 10.5%).
+- The words: 1.6% of people-dev's words aren't in the list - 8.9% of the errors (added, an oracle: 16.5%). Homophones
+  ("to", "too", "two") are 4.3% of the errors. The most common errors are short words - "in" and "and", "a" and "the",
+  "is", "as", and "his".
+- The speakers: 9.9% to 30.9% (the median 17.4%). Clips of one to five words: 27.5%.
+
+The decoder, measured (the released network and word file; beam 64 but for the last row):
+
+| Decoder | people-dev word error | test-human |
+| --- | --- | --- |
+| As released (lm 0.7) | 17.8% | 18.2% |
+| Recombination | 16.5% | 16.9% |
+| ... and a blank penalty of 1, lm 0.9 | 15.7% | 16.0% |
+| ... and beam 128 | 15.5% | |
+
+- Recombination: of the hypotheses with the same last word at the same node of the word tree, the best only is kept -
+  with a bigram their futures are the same, so the beam holds 64 different futures (beam 32 with it, 17.0%, is better
+  than beam 128 without). The same speed. The weights, swept again with it, are flat (lm 0.6 16.8%, 0.7 16.5%, 0.8
+  16.4%, 0.9 16.5%).
+- A blank penalty: the network says blank too readily, and 1 subtracted from the blank's log-probability each frame,
+  with the language model's weight 0.9, corrects it (at lm 0.7: penalty 0.5 16.2%, 1 16.1%, 1.5 16.4%, 2 17.1%; at
+  penalty 1: lm 0.8 15.9%, 0.9 15.7% - and with a word bonus of -0.5, lm 0.9 15.65%, 1.0 15.8%). Without recombination
+  the penalty gains less (17.8% -> 17.1%). Each phone's score over its prior, too: 15.5% at its best - not worth 39 more
+  numbers.
+- The commands - test-commands with the lead-in, an indication and not a choice (commands-dev went with the data): the
+  release finds 87.4%, 0.5% wrong, 3 of 512 none acted. Recombination: 89.9%, 0.3%, 7 - at phrase weight 0.95, 89.3%,
+  0.3%, 2. With the blank penalty and lm 0.9 too: 92.8%, 0.4%, 9 - at phrase weight 0.9, 91.4%, 0.3%, 6; without the
+  lead-in, 82.6% found (the release 70.5%). More commands found, and more speech that isn't one acted on: the phrases'
+  weight has to be chosen again on commands-dev (make testset).
+
+The language model's ceiling: the 256 best hypotheses (beam 256, the blank penalty, lm 0.9 - people-dev 15.9%,
+test-human 16.3%) rescored with the whole text's counts (844M words - each pair and triple the hypotheses need, smoothed
+toward the shorter): pairs 14.1% (test-human 14.7%), triples 13.0% (13.7%). All the text's pairs are worth 1.8 points -
+the table above's million pairs (1.4-1.9 MB) were worth about 2 - and its triples one more, at many times the size.
+
+The word file, made again (make words - the review's unchecked item): not the released file. The same words, pairs, and
+probabilities, but 989 words' phones differ ("nobody" is N OW B AH D IY in the released file and N OW B AA D IY now;
+"friday" F R AY D EY and F R AY D IY). The labels are PicoVox's, and its version isn't pinned (package.json's ~2.0 and
+the build's 7-day rule: 2.0.10 is installed today, 2.0.13 is the latest) - the released word file has another version's
+labels than today's. The word error is the same (people-dev 17.8%, test-human 18.1%). At the next retraining: PicoVox
+pinned exactly, and the word file and the training's labels made by the one version.
+
+Next - candidates, none decided:
+
+- The decoder's recombination and blank penalty in lib/decoder.js: 2 points on people at no size and no time. It needs
+  commands-dev again (make testset - macOS's voices) to choose the phrases' weight, and a release (the text changes).
+- The network - 11 of the 15.7 points left. Each of these needs the data made again (make corpus speech people testset -
+  hours) and a run (about 2.3 h), and none is measured: longer training with averaged weights (the runs' best epochs
+  were near their last); a larger teacher's outputs as the small network's targets (it is limited by its size, not its
+  data); more of LibriSpeech (train-clean-360, CC BY 4.0); and more weights - the 2 MB goal's decision.
+- A larger word file (more words and pairs) is the table above's trade: about 2 points for a megabyte.
+
+
 ## Before: People's Speech
 
 Runs R (run A's network, people only) and RW (512 channels, people and the generated speech) - restarted from scratch
