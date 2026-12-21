@@ -408,6 +408,8 @@ histories' keys numbers, not strings (15% less) - general speech 3.83 s and with
 same six - "hold on", "um", and "can you hear me" - 1.2%, over its 1%, with either: the match model's, not the
 decoder's); the held-out cases 60.4% -> 62.6%, none acted 4 -> 3 of 1120; adventure's dev cases 85.0% -> 86.9%, none
 acted 1 -> 2 of 320 ("uh huh" heard "enter"). voice-commands' gate and browser test pass. adventure's site serves 1.0.1.
+ollama-chat's dev cases 91.0% -> 92.9%, none acted 0 and 0 of 440 - it passes either way; ollama-chat 1.8.1 vendors
+1.0.1.
 
 Next - candidates, none decided:
 
