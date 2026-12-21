@@ -218,8 +218,8 @@ three with a question open) - over the site's 1%, so its validation fails. Not k
 this size (13.0% -> 11.2% -> 10.9%), and "hmm" heard as a command is worse than a little more general word error.
 
 Quantization-aware fine-tuning (train.py --init <best.pt> --bits 4): the weights' forward values quantized as the export
-stores them, their gradients straight through - its 4-bit export matches its float network to 1e-3. Next: fine-tune R
-and RW, and measure.
+stores them, their gradients straight through - its 4-bit export matches its float network to 1e-3 (R-q4 and RW-q4,
+above).
 
 
 ## Now: only MIT-compatible training speech
@@ -296,6 +296,13 @@ test-commands end to end 87.4% found, 0.5% wrong, 0.6% none acted - and 70.5% fo
   the captures answered, make corpus would have made another corpus than the model's. The pins are now the ten
   (train/data/books.json), and corpus.js stops at a book no source matches - the sentences are the same file. The two
   can be pinned again at a retraining.
+- The README, read as a stranger would: English (it never said); the lead-in (the commands found are 87.4% with it,
+  70.5% without); expected phrases' memory (60 MB loaded, 100 MB with phrases - a second decoder); and the word list's
+  age - email, online, website, app, login, download, upload, video, delete, folder, weekend, wifi, and laptop aren't
+  in it, and general speech (expected: false) doesn't hear a word the phrases add. Next, for general speech: today's
+  words (the decision of 2026-12-18 - a local LLM's sentences).
+- Not checked: the word file made again (make words) - LibriSpeech's language model text was removed with the earlier
+  data, and its mirror didn't answer. make words downloads it (1.5 GB) the next time it runs.
 - The package's errors: a phrase that isn't its words (or its words and their phones), phrases that aren't a list, and
   a Resampler's rate that isn't a positive number (0 looped forever) threw the engine's errors, or none - now PicoHear's.
 
@@ -362,4 +369,10 @@ No - see runs A to M.
 
 ## Dead ends
 
-(none yet)
+Each measured and not kept (above):
+
+- Synthetic speech alone (runs A to WM) - the network learns its synthesizers, not people
+- The frames' first cepstra, and dropout (runs B and D) - within half a point
+- Deeper still, 16 blocks of 320 channels (run RWE) - "hmm" heard as a command
+- The page context's phrases only; the phrases' model with each pair once, or with joins
+- Pruning the word file's pairs by count - the weighted difference keeps more at a size

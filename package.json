@@ -2,10 +2,13 @@
     "type": "module",
     "name": "picohear",
     "version": "0.1.0",
-    "description": "PicoHear - speech recognition in pure JavaScript: a two-megabyte model, built in - no dependencies",
+    "description": "PicoHear - English speech recognition in pure JavaScript: a two-megabyte model, built in - no dependencies",
     "keywords": [
         "speech-recognition",
         "speech-to-text",
+        "asr",
+        "voice",
+        "english",
         "neural-network",
         "offline"
     ],

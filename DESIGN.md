@@ -1,7 +1,8 @@
 # PicoHear design
 
-PicoHear is speech recognition - speech to text - in pure JavaScript, in about two megabytes. This is its design: the
-idea, the parts, the training, and the measurements that check them. [PLAN.md](PLAN.md) is where the work stands.
+PicoHear is English speech recognition - speech to text - in pure JavaScript, in about two megabytes. This is its
+design: the idea, the parts, the training, and the measurements that check them. [PLAN.md](PLAN.md) is where the work
+stands.
 
 
 ## The idea
@@ -74,12 +75,13 @@ The generated speech:
 - **Texts** - the pinned Project Gutenberg books (train/data/books.json, PicoVox's pins), each sentence's words and
   phones as PicoVox's front end says them (tools/corpus.js)
 - **Voices** - the voice sources (tools/voices/, tools/speech.js): Phonon (a local TTS model through Ollama, pinned by
-  its checkpoint's digest - Apache 2.0, its model and voices): its 25 standard British and American voices and 12 characters; PicoVox (MIT): its 12
-  voices in its 11 styles, at rates of 0.8 to 1.3; and Kokoro (Kokoro-82M - Apache 2.0, its model and voices, downloaded
-  at a pinned revision when it speaks; ONNX Runtime, MIT, installed for it in build/speech/): its 28 American and
-  British voices, speaking the corpus's phones with their stress (so a clip's phones are what was said), at rates of
-  0.9 to 1.15. A source is a module - adding or swapping one (better voices) is a module and a line in tools/speech.js.
-  Not macOS's voices - their license is for personal, non-commercial use; they only measure
+  its checkpoint's digest - Apache 2.0, its model and voices): its 25 standard British and American voices and 12
+  characters; PicoVox (MIT): its 12 voices in its 11 styles, at rates of 0.8 to 1.3; and Kokoro (Kokoro-82M - Apache
+  2.0, its model and voices, downloaded at a pinned revision when it speaks; ONNX Runtime, MIT, installed for it in
+  build/speech/): its 28 American and British voices, speaking the corpus's phones with their stress (so a clip's phones
+  are what was said), at rates of 0.9 to 1.15. A source is a module - adding or swapping one (better voices) is a module
+  and a line in tools/speech.js. Not macOS's voices - their license is for personal, non-commercial use; they only
+  measure
 - **Short utterances** - fragments of one to four words of the training sentences, as commands are short
 - **Variation**, generated on the GPU (train/src/picohear_train/augment.py) - speed 0.85 to 1.15; silence before and
   after (0 to 0.6 s); another talker underneath (a fifth, 10 to 30 dB down); reverb (half: RT60 0.1 to 0.7 s,
@@ -95,7 +97,10 @@ People and voices the training never hears, all of them:
 - **people-dev** - LibriSpeech's dev-clean (40 other people) - chooses the best epoch and the decoder's settings
 - **test-human** - LibriSpeech's test-clean (40 others again) - the measure (tools/testset.js)
 - **test-general** - held-out sentences spoken by eight macOS voices (tools/testset.js)
-- **test-commands** - voice-commands' bank dev phrases, the same eight voices
+- **test-commands** - voice-commands' bank dev phrases, the same eight voices - heard end to end, with the sound a
+  page's voice detector keeps before the speech (tools/hear.js --lead-in)
+- **commands-dev** - the same phrases spoken by eight other macOS voices - chooses the decoder's command settings (the
+  phrases' weight)
 - **val-voice** - two of Phonon's voices held out (Bryony and Teddy), and two of Kokoro's (am_michael and bf_isabella)
 
 The phone error rate (greedy decoding) first; then, with the words and language model, the word error rate; then the

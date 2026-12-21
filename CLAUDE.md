@@ -4,14 +4,14 @@ Notes for coding agents working in this repository.
 
 ## Project overview
 
-PicoHear (the npm package `picohear`, to be) - speech recognition in pure JavaScript, about two megabytes: a small
-network hears phones, and words, a language model, and a decoder turn them into text. Part of the PicoVox family
-(PicoVox speaks, PicoOCR reads, PicoHear hears). [DESIGN.md](DESIGN.md) is the design; [PLAN.md](PLAN.md) is the
-working plan - read it before starting work, and keep it current (a result, a start or a stop, or a decision is written
-there when it happens).
+PicoHear (the npm package `picohear`, to be) - English speech recognition in pure JavaScript, about two megabytes: a
+small network hears phones, and words, a language model, and a decoder turn them into text. Part of the PicoVox family
+(PicoVox speaks, PicoOCR reads, PicoHear hears). [DESIGN.md](DESIGN.md) is the design; [PLAN.md](PLAN.md) is the working
+plan - read it before starting work, and keep it current (a result, a start or a stop, or a decision is written there
+when it happens).
 
-- `lib/` - the package: `index.js` (`PicoHear`), `features.js`, `model.js`, `words.js`, `decoder.js`, `numbers.js` -
-  tested in `test/` (`make commit` - 100% coverage)
+- `lib/` - the package: `index.js` (`PicoHear`), `resample.js`, `features.js`, `model.js`, `words.js`, `decoder.js`,
+  `numbers.js` - tested in `test/` (`make commit` - 100% coverage)
 - `lib/models/` - the package's model, as the modules it imports (generated - `tools/modelModule.js`): `networkModel.js`
   (the network, `picohear.safetensors`) and `wordModel.js` (the words and language model, `words.bin`), each file's
   bytes as base64; and its card (`lib/models/README.md`). The files themselves are in `build/model/` (`make export`,
@@ -65,9 +65,9 @@ optimization loop and then their simplification loop.
 
 ## The pipeline
 
-`make corpus speech people testset` (the data), `make train` (`downloads/train/run` - log.jsonl, best.pt, and last.pt for
-`--resume`), `make quantize` (the 4-bit fine-tuning, `downloads/train/quantized`), `make export` and `make words` (the
-package's model, `lib/models/`).
+`make corpus speech people testset` (the data), `make train` (`downloads/train/run` - log.jsonl, best.pt, and last.pt
+for `--resume`), `make quantize` (the 4-bit fine-tuning, `downloads/train/quantized`), `make export` and `make words`
+(the package's model, `lib/models/`).
 
 ## Conventions
 

@@ -1,13 +1,15 @@
 # PicoHear
 
+[![npm](https://img.shields.io/npm/v/picohear)](https://www.npmjs.com/package/picohear)
+[![GitHub](https://img.shields.io/github/license/craigahobbs/picohear)](https://github.com/craigahobbs/picohear/blob/main/LICENSE)
 [![Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/badge.svg)](https://craigahobbs.github.io/responsible-maintenance/)
 
-PicoHear is speech recognition in pure JavaScript, its model about two megabytes (1.7 MB compressed): a small network
-hears phones, and a word list, a language model, and a decoder turn them into text - numbers as digits ("transfer 100
-dollars"). No dependencies, no server, no WebAssembly. It's meant for a site you talk to: its commands, expected
-phrases it favors, recognized well (87% of a banking site's commands, said by eight synthetic voices it never heard,
-matched with [voice-commands](https://github.com/craigahobbs/voice-commands)); and general speech roughly (18% word
-error on LibriSpeech test-clean - a large recognizer's is a few percent).
+PicoHear is English speech recognition in pure JavaScript, its model about two megabytes (1.7 MB compressed): a small
+network hears phones, and a word list, a language model, and a decoder turn them into text - numbers as digits
+("transfer 100 dollars"). No dependencies, no server, no WebAssembly. It's meant for a site you talk to: its commands,
+expected phrases it favors, recognized well (87% of a banking site's commands, said by eight synthetic voices it never
+heard, matched with [voice-commands](https://github.com/craigahobbs/voice-commands)); and general speech roughly (18%
+word error on LibriSpeech test-clean - a large recognizer's is a few percent).
 
 Part of the PicoVox family: [PicoVox](https://github.com/craigahobbs/picovox) speaks, PicoHear hears.
 
@@ -34,23 +36,31 @@ hear.expect(['go back', 'show page two', 'open the menu']);
 const text = hear.transcribe(audio, {'sampleRate': 48000});
 ```
 
-A whole utterance at a time - after a voice detector hears its end:
+A whole utterance at a time - after a voice detector hears its end
+([voice-commands](https://github.com/craigahobbs/voice-commands) is a page's side of it: the microphone, the voice
+detector, the worker, and the commands). It's an ES module that imports only its own files - in Node, a worker, or a
+page (bundled, or `picohear` in the page's import map):
 
 - **Its text.** The words are lowercase, numbers are digits ("show page 2"), and filler sounds are themselves ("um",
   "hmm").
 - **Any sample rate.** The network hears 16 kHz (`SAMPLE_RATE`) - `transcribe` resamples other rates (8 to 192 kHz).
   `Resampler` resamples audio as it comes, a block at a time.
+- **A lead-in.** Keep the sound before the speech, as a voice detector does - about 0.3 seconds. Audio that starts at
+  the speech's first sample often loses its first word (the banking site's commands found: 87% with it, 70% without).
 - **Expected phrases.** Each is its spoken-form words ("show page two", not "show page 2"), each in the word list - a
   word that isn't has its phones: `{'text': 'open zorbify', 'phones': 'OW P AH N | Z AO R B IH F AY'}` (ARPAbet without
   stress digits - `PHONES` - as PicoVox's pronunciations give them, " | " between words). `phraseModel` makes their
   model ahead (a site's build, say) - of phrases each with its phones, as it has no word list - and `expect` takes it,
   too. `expect([])` expects nothing.
 - **General speech.** `transcribe(audio, {'expected': false})` doesn't favor the expected phrases (a message, dictated).
-  Hearing the same audio again - as general speech, after its phrases - reuses the network's work.
+  Hearing the same audio again - as general speech, after its phrases - reuses the network's work. Its 40,000 words
+  are public-domain books' - today's ("email", "website", "app", "video", "download") aren't among them, and a word
+  the expected phrases add is heard only with them.
 - **In a worker.** `transcribe` takes about 6% of the utterance's length (Node, an Apple M3 Max: 120 ms for two
   seconds), and longer on a phone - run it in a Web Worker so the page doesn't pause. It needs nothing of the page.
 - **Its cost.** The package is 2.8 MB of JavaScript - the model's 2 MB as base64 (1.7 MB with gzip or brotli).
-  Loading takes 55 MB of memory, and each `expect` about 50 ms.
+  Loading takes about a tenth of a second and 60 MB of memory; each `expect` about 50 ms, and its phrases 40 MB more
+  (a second decoder).
 
 Audio that isn't a `Float32Array`, has a sample that isn't a number, or has a sample rate out of range, and a phrase
 that isn't its words (or its words and their phones), has a word not in the word list and no phones, or has phones
@@ -83,7 +93,9 @@ make commit                         # tests, lint, docs, 100% coverage - and the
 ```
 
 The model's data, training, and export (macOS - `afconvert`, and `say` for the test sets; PyTorch on Apple silicon;
-`make speech` speaks with Phonon through Ollama, and downloads Kokoro's model and ONNX Runtime for it):
+`make speech` speaks with Phonon through Ollama, and downloads Kokoro's model and ONNX Runtime for it; the commands'
+test sets and measurements use [voice-commands](https://github.com/craigahobbs/voice-commands), beside this
+repository - `../voice-commands`):
 
 ```sh
 make corpus speech people testset   # the data: downloads/data/ (make clean keeps it; make superclean removes it)
