@@ -18,6 +18,7 @@ import math
 import os
 import time
 
+import numpy
 import torch
 from torch import nn
 from torch.nn import functional
@@ -33,26 +34,28 @@ from .model import DILATIONS, Hearer, output_frames, plain_state, quantize_weigh
 # A batch's audio (batch x samples, float - padded) and lengths on the device
 def batch_audio(clips, indexes, device):
     lengths = torch.tensor([len(clips[ix]['audio']) for ix in indexes])
-    audio = torch.zeros(len(indexes), padded_length(int(lengths.max())))
+    audio = numpy.zeros((len(indexes), padded_length(int(lengths.max()))), dtype=numpy.int16)
     for row, ix in enumerate(indexes):
-        audio[row, :lengths[row]] = torch.from_numpy(clips[ix]['audio'].astype('float32') / 32768)
-    return audio.to(device), lengths.to(device)
+        audio[row, :len(clips[ix]['audio'])] = clips[ix]['audio']
+    return torch.from_numpy(audio).to(device).float() / 32768, lengths.to(device)
 
 
 # SpecAugment: two frequency masks of up to 10 bands, and a time mask of up to 80 ms per second of speech (a phone
-# masked longer can't be heard - its label teaches guessing)
+# masked longer can't be heard - its label teaches guessing) - the masks made on the CPU and applied at once (a write to
+# the GPU for each is slow)
 def spec_augment(frames, counts, generator):
-    for row in range(frames.shape[0]):
+    bands = torch.zeros(frames.shape[0], frames.shape[1], 1, dtype=torch.bool)
+    times = torch.zeros(frames.shape[0], 1, frames.shape[2], dtype=torch.bool)
+    for row, count in enumerate(counts.tolist()):
         for _ in range(2):
             width = int(torch.randint(11, (1,), generator=generator))
             start = int(torch.randint(frames.shape[1] - width + 1, (1,), generator=generator))
-            frames[row, start:start + width, :] = 0
-        count = int(counts[row])
+            bands[row, start:start + width] = True
         for _ in range(max(1, count // 100)):
             width = int(torch.randint(9, (1,), generator=generator))
             start = int(torch.randint(max(1, count - width), (1,), generator=generator))
-            frames[row, :, start:start + width] = 0
-    return frames
+            times[row, :, start:start + width] = True
+    return frames.masked_fill_(bands.to(frames.device), 0).masked_fill_(times.to(frames.device), 0)
 
 
 # The CTC loss of a batch's phone log-probabilities (batch x frames x classes) - the clips' labels, concatenated, and
