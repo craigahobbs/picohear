@@ -29,7 +29,7 @@ test('PicoHear exports', () => {
 
 test('PicoHear.transcribe', async () => {
     hear.expect([]);
-    assert.equal(hear.transcribe(await speech('Go back.')), 'go back');
+    assert.equal(hear.transcribe(await speech('Go back to the start.')), 'go back to the start');
 
     // Numbers as digits; another sample rate
     assert.equal(hear.transcribe(await speech('Show page two.', 48000), {'sampleRate': 48000}), 'show page 2');
@@ -41,8 +41,8 @@ test('PicoHear.transcribe', async () => {
 
 
 test('PicoHear.transcribe - the same audio, changed, is heard again', async () => {
-    const audio = await speech('Go back.');
-    assert.equal(hear.transcribe(audio), 'go back');
+    const audio = await speech('Go back to the start.');
+    assert.equal(hear.transcribe(audio), 'go back to the start');
     audio.fill(0);
     assert.equal(hear.transcribe(audio), '');
 });
