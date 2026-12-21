@@ -315,9 +315,10 @@ test-commands end to end 87.4% found, 0.5% wrong, 0.6% none acted - and 70.5% fo
 ## After 1.0: Where the Word Error Is
 
 2026-12-21 - general speech's accuracy, investigated with what the superclean left: the package's model, its saved
-outputs for people-dev, test-human, and test-commands (tools/hear.js's - in the session's scratch folder), and
-LibriSpeech's language model text, downloaded again. No speech and no checkpoint, so nothing here retrains. The decoder
-was a scratch copy - lib/ is as released. People-dev chose; test-human was measured once for a row.
+outputs for people-dev, test-human, and test-commands (tools/hear.js's - people-dev's and test-human's are kept in
+downloads/measure/, which make clean keeps: people-dev's audio is make people's), and LibriSpeech's language model text,
+downloaded again. No speech and no checkpoint, so nothing here retrains. The decoder was a scratch copy - lib/ is as
+released. People-dev chose; test-human was measured once for a row.
 
 Where people-dev's 17.8% is (substitutions 13.2%, deletions 2.0%, insertions 2.5%):
 
