@@ -303,6 +303,11 @@ test-commands end to end 87.4% found, 0.5% wrong, 0.6% none acted - and 70.5% fo
   words (the decision of 2026-12-18 - a local LLM's sentences).
 - Not checked: the word file made again (make words) - LibriSpeech's language model text was removed with the earlier
   data, and its mirror didn't answer. make words downloads it (1.5 GB) the next time it runs.
+- Later that day, downloads/ was gone - removed while the release was prepared (as make superclean removes it), and
+  with it the data, LibriSpeech, and the runs' checkpoints (K's and P's; no copy is left). The package's model
+  (lib/models/) is what remains of run K - the package doesn't need the rest, and the gate passes on a clean build. A
+  retraining makes the data again (make corpus speech people testset - hours) and trains another network, not K's bit
+  for bit.
 - The package's errors: a phrase that isn't its words (or its words and their phones), phrases that aren't a list, and
   a Resampler's rate that isn't a positive number (0 looped forever) threw the engine's errors, or none - now PicoHear's.
 
