@@ -7,8 +7,8 @@
 PicoHear is English speech recognition in pure JavaScript, its model about two megabytes (1.7 MB compressed): a small
 network hears phones, and a word list, a language model, and a decoder turn them into text - numbers as digits
 ("transfer 100 dollars"). No dependencies, no server, no WebAssembly. It's meant for a site you talk to: its commands,
-expected phrases it favors, recognized well (87% of a banking site's commands, said by eight synthetic voices it never
-heard, matched with [voice-commands](https://github.com/craigahobbs/voice-commands)); and general speech roughly (18%
+expected phrases it favors, recognized well (92% of a banking site's commands, said by eight synthetic voices it never
+heard, matched with [voice-commands](https://github.com/craigahobbs/voice-commands)); and general speech roughly (16%
 word error on LibriSpeech test-clean - a large recognizer's is a few percent).
 
 Part of the PicoVox family: [PicoVox](https://github.com/craigahobbs/picovox) speaks, PicoHear hears.
@@ -46,7 +46,7 @@ page (bundled, or `picohear` in the page's import map):
 - **Any sample rate.** The network hears 16 kHz (`SAMPLE_RATE`) - `transcribe` resamples other rates (8 to 192 kHz).
   `Resampler` resamples audio as it comes, a block at a time.
 - **A lead-in.** Keep the sound before the speech, as a voice detector does - about 0.3 seconds. Audio that starts at
-  the speech's first sample often loses its first word (the banking site's commands found: 87% with it, 70% without).
+  the speech's first sample often loses its first word (the banking site's commands found: 92% with it, 82% without).
 - **Expected phrases.** Each is its spoken-form words ("show page two", not "show page 2"), each in the word list - a
   word that isn't has its phones: `{'text': 'open zorbify', 'phones': 'OW P AH N | Z AO R B IH F AY'}` (ARPAbet without
   stress digits - `PHONES` - as PicoVox's pronunciations give them, " | " between words). `phraseModel` makes their

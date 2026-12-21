@@ -4,7 +4,7 @@
 // The word error rate of the decoder on a model's saved phone log-probabilities (python -m picohear_train.outputs)
 //
 //     node tools/wer.js <words.bin or lib/models/wordModel.js> <outputs prefix> [--beam=<n>] [--lm-weight=<weight>] [--word-bonus=<bonus>]
-//         [--limit=<clips>] [--examples=<count>] [--site] [--phrase-weight=<weight>]
+//         [--blank-penalty=<penalty>] [--limit=<clips>] [--examples=<count>] [--site] [--phrase-weight=<weight>]
 //
 // With --site, the decoder expects voice-commands' bank site's phrases (../voice-commands - its compiler's phrase
 // model). The decoder's options default to its own (lib/decoder.js's decode).
@@ -45,7 +45,8 @@ if (args.includes('--site')) {
 const index = JSON.parse(readFileSync(`${outputs}.json`, 'utf8'));
 const bytes = readFileSync(`${outputs}.bin`);
 const all = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
-const options = Object.fromEntries([['beam', 'beam'], ['lmWeight', 'lm-weight'], ['wordBonus', 'word-bonus']]
+const options = Object.fromEntries(
+    [['beam', 'beam'], ['lmWeight', 'lm-weight'], ['wordBonus', 'word-bonus'], ['blankPenalty', 'blank-penalty']]
     .filter(([, name]) => args.some((arg) => arg.startsWith(`--${name}=`))).map(([key, name]) => [key, option(name)]));
 const limit = option('limit', index.length);
 const known = new Set(decoder.words);

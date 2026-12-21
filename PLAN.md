@@ -367,14 +367,46 @@ the build's 7-day rule: 2.0.10 is installed today, 2.0.13 is the latest) - the r
 labels than today's. The word error is the same (people-dev 17.8%, test-human 18.1%). At the next retraining: PicoVox
 pinned exactly, and the word file and the training's labels made by the one version.
 
+The decoder, in the package (2026-12-21): lib/decoder.js recombines, and its decode has a blank penalty (blankPenalty,
+1). The test sets were made again (make testset - test-commands' outputs the same as before, byte for byte), and
+commands-dev chose with people-dev - commands-dev with the lead-in and the bank's phrases (found, wrong, none acted of
+512), each with recombination:
+
+| lm weight | Blank penalty | Phrases' weight | commands-dev found (wrong, none acted) | No phrases | people-dev |
+| --- | --- | --- | --- | --- | --- |
+| 0.7 | 0 | 0.97 | 83.5% (0.6%, 0) | 24.5% | 16.5% |
+| 0.7 | 1 | 0.97 | 84.8% (0.3%, 0) | 25.0% | 16.1% |
+| 0.8 | 1 | 0.95 | 85.1% (0.3%, 0) | | |
+| 0.8 | 1 | 0.97 | 86.1% (0.3%, 0) | 25.3% | 15.9% |
+| 0.8 | 1 | 0.99 | 88.2% (0.5%, 2) | | |
+| 0.8 | 0.5 | 0.97 | 86.1% (0.5%, 3) | 25.3% | |
+| 0.9 | 1 | 0.95 | 86.5% (0.4%, 2) | | |
+| 0.9 | 1 | 0.97 | 87.5% (0.4%, 3) | 25.4% | 15.7% |
+
+The released decoder found 79.3% (2 none acted). More language model weight finds more commands and acts on more speech
+that isn't one (every row at 0.9 acts on some; none at 0.7), and the text without the phrases is the same either way
+(the commands' words aren't the books' - "show page two" is "so page two" at 0.9 for PicoVox's voice). Kept: lm weight
+0.8, blank penalty 1, the phrases' weight still 0.97 - the most found with none acted on. Measured once on the test
+sets, as the package hears:
+
+| Decoder | people-dev | test-human | commands-dev, end to end (wrong, none acted) | test-commands, end to end (wrong, none acted) |
+| --- | --- | --- | --- | --- |
+| 1.0.0's | 17.8% | 18.2% | 79.3% (none acted 2 of 512) | 87.4% (0.5%, 3 of 512) |
+| Recombination, blank penalty 1, lm weight 0.8 | 15.9% | 16.2% | 86.1% (0.3%, 0) | 91.7% (0.4%, 6) |
+
+Without the lead-in: commands-dev 75.6% found, test-commands 81.7% (70.5% before). Test-commands' six none acted are
+three clips - "hold on" heard "well done" by one voice (four cases, a context each), "um" heard "no", and "can you hear
+me" heard "can you home" - 1.2%, over voice-commands' 1%: its validator hasn't run with this decoder (it is
+voice-commands' to run; a site can pass its own weight to expect). The time, on the decoder's workload
+(build/pgo/bench.mjs - 200 of people-dev's clips, and 400 of test-commands' with their phrases expected): general speech
+the same as 1.0.0's (5.3 s), with phrases 5% more (2.82 s, 2.68 s).
+
 Next - candidates, none decided:
 
-- The decoder's recombination and blank penalty in lib/decoder.js: 2 points on people at no size and no time. It needs
-  commands-dev again (make testset - macOS's voices) to choose the phrases' weight, and a release (the text changes).
-- The network - 11 of the 15.7 points left. Each of these needs the data made again (make corpus speech people testset -
-  hours) and a run (about 2.3 h), and none is measured: longer training with averaged weights (the runs' best epochs
-  were near their last); a larger teacher's outputs as the small network's targets (it is limited by its size, not its
-  data); more of LibriSpeech (train-clean-360, CC BY 4.0); and more weights - the 2 MB goal's decision.
+- The network - 11 of the 15.9 points left. Each of these needs the data made again (make corpus speech people - hours)
+  and a run (about 2.3 h), and none is measured: longer training with averaged weights (the runs' best epochs were near
+  their last); a larger teacher's outputs as the small network's targets (it is limited by its size, not its data); more
+  of LibriSpeech (train-clean-360, CC BY 4.0); and more weights - the 2 MB goal's decision.
 - A larger word file (more words and pairs) is the table above's trade: about 2 points for a megabyte.
 
 
@@ -436,6 +468,10 @@ No - see runs A to M.
 - 2026-12-21 - The training's runs are in downloads/train/ (TRAIN_DIR), not build/train/: make clean - which preparing a
   release runs - removed build/, and with it run K's checkpoints (about 2.3 hours of training, not the same bit for bit
   when made again). The runs so far moved there (downloads/train/, and run P's - downloads/train-P/)
+- 2026-12-21 - The decoder recombines (of the hypotheses with the same last word at the same node, the best only) and a
+  blank costs 1 (decode's blankPenalty); the language model's weight is 0.8 (0.7), the phrases' weight still 0.97 -
+  chosen on people-dev and commands-dev: people's word error 17.8% -> 15.9% (test-human 18.2% -> 16.2%), the commands
+  found 79.3% -> 86.1% (test-commands 87.4% -> 91.7%), the same size and speed
 
 
 ## Dead Ends

@@ -133,6 +133,28 @@ test('Decoder.expect - its weight', () => {
 });
 
 
+test('Decoder, the blank penalty - a faint phone is heard', () => {
+    const decoder = new Decoder(WORDS);
+    const logProbs = new Float32Array(40).fill(Math.log(0.05 / 38));
+    logProbs[0] = Math.log(0.6);
+    logProbs[1 + PHONES.indexOf('AH')] = Math.log(0.35);
+    assert.deepEqual(decoder.decode(logProbs), ['a']);
+    assert.deepEqual(decoder.decode(logProbs, {'blankPenalty': 0}), []);
+});
+
+
+test('Decoder, hypotheses with the same last word at the same phone are one - the beam holds another', () => {
+    // "two a" and "too a", then K (likelier - "cat" begins) or AE ("at" begins), then T: "at" - with a beam of two,
+    // "two a" and "too a" going on with K would be the beam
+    const decoder = new Decoder(WORDS);
+    const logProbs = frames('T', 'UW', '-', 'AH', '-', '-', 'T');
+    logProbs.fill(Math.log(0.1 / 38), 5 * 40, 6 * 40);
+    logProbs[5 * 40 + 1 + PHONES.indexOf('K')] = Math.log(0.5);
+    logProbs[5 * 40 + 1 + PHONES.indexOf('AE')] = Math.log(0.4);
+    assert.deepEqual(decoder.decode(logProbs, {'beam': 2}), ['two', 'a', 'at']);
+});
+
+
 test('Decoder, a phone that isn\'t one of PHONES', () => {
     const words = {...WORDS, 'phones': [...WORDS.phones.slice(0, 5), 'T UW1 T ER']};
     assert.throws(() => new Decoder(words), /^Error: PicoHear: "tutor" has a phone that isn't one of PHONES \("T UW1 T ER"\)$/);

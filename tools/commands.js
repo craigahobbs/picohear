@@ -9,7 +9,7 @@
 // --phrase-weight (0 - none: the plain decoder). The decoder's options default to its own (lib/decoder.js's decode).
 //
 //     node tools/commands.js <words.bin or lib/models/wordModel.js> <outputs prefix> [--phrase-weight=<weight>] [--beam=<n>]
-//         [--lm-weight=<weight>] [--word-bonus=<bonus>] [--failures=<count>]
+//         [--lm-weight=<weight>] [--word-bonus=<bonus>] [--blank-penalty=<penalty>] [--failures=<count>]
 
 import {SITE, siteCommands} from './site.js';
 import {addWords, parseWords} from '../lib/words.js';
@@ -34,7 +34,8 @@ if (option('phrase-weight') !== '0') {
     decoder = new Decoder(addWords(words, compiled.expect.words));
     decoder.expect(compiled.expect, ...(option('phrase-weight') === undefined ? [] : [Number(option('phrase-weight'))]));
 }
-const options = Object.fromEntries([['beam', 'beam'], ['lmWeight', 'lm-weight'], ['wordBonus', 'word-bonus']]
+const options = Object.fromEntries(
+    [['beam', 'beam'], ['lmWeight', 'lm-weight'], ['wordBonus', 'word-bonus'], ['blankPenalty', 'blank-penalty']]
     .filter(([, name]) => args.some((arg) => arg.startsWith(`--${name}=`))).map(([key, name]) => [key, Number(option(name))]));
 
 // The site's matcher, and its dev cases by their phrase's hash (the test set's clip names)
