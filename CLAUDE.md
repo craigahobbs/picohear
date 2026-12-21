@@ -25,9 +25,10 @@ there when it happens).
 - `train/` - the training, the python-build package `picohear_train` (`train/src/picohear_train/__init__.py` documents
   each module; its unit tests in `train/src/tests/`), run in `build/venv-train` (`make build/venv-train.build` - PyTorch
   and numpy); its data in `train/data/`
-- `build/` - gitignored: the environment, the runs, and the outputs (`make clean` removes it)
-- `downloads/` - gitignored: the pinned books, LibriSpeech (its audio, and its language model text), and the data
-  (`downloads/data/` - `DATA_DIR`; hours of speech, so `make clean` keeps it - `make superclean` removes it)
+- `build/` - gitignored: the environment and the outputs (`make clean` removes it)
+- `downloads/` - gitignored: the pinned books, LibriSpeech (its audio, and its language model text), the data
+  (`downloads/data/` - `DATA_DIR`), and the training's runs (`downloads/train/` - `TRAIN_DIR`) - hours of speech and of
+  training, so `make clean` keeps them (`make superclean` removes them)
 
 ## javascript-build
 
@@ -62,8 +63,8 @@ optimization loop and then their simplification loop.
 
 ## The pipeline
 
-`make corpus speech people testset` (the data), `make train` (`build/train/run` - log.jsonl, best.pt, and last.pt for
-`--resume`), `make quantize` (the 4-bit fine-tuning, `build/train/quantized`), `make export` and `make words` (the
+`make corpus speech people testset` (the data), `make train` (`downloads/train/run` - log.jsonl, best.pt, and last.pt for
+`--resume`), `make quantize` (the 4-bit fine-tuning, `downloads/train/quantized`), `make export` and `make words` (the
 package's model, `lib/models/`).
 
 ## Conventions

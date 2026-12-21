@@ -332,6 +332,9 @@ No - see runs A to M.
 - 2026-12-19 - The training (train/) is a python-build package: unit tests (CPU, tiny clips and network - under a
   second), pylint, and 100% branch coverage, in make commit's gate. Its modules' outputs are unchanged (the training,
   resumed and quantized, the export, the outputs, and the evaluation - byte-identical on the tests' data)
+- 2026-12-21 - The training's runs are in downloads/train/ (TRAIN_DIR), not build/train/: make clean - which preparing a
+  release runs - removed build/, and with it run K's checkpoints (about 2.3 hours of training, not the same bit for bit
+  when made again). The runs so far moved there (downloads/train/, and run P's - downloads/train-P/)
 
 
 ## Dead ends
