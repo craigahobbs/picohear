@@ -421,6 +421,48 @@ pairs, start to end, that is no command's phrase - "row the boat" heard "row the
 am" - which only a phrase model with more context than pairs can turn back into phrases; adventure needs 57 more to pass
 90%.
 
+Where the commands' misses are (2026-12-21): the bank's held-out cases (written from its choice model alone, 28 voices)
+split by whether the match model has the phrasing - 70% of them are in it, and 88.1% of those are acted on correctly;
+of the 30% that aren't, 3.6%. Of the 37 points lost, 29 are the match model's coverage and 8 the hearing. Coverage is
+the sites' (voice-commands' voice-match-model skill): for adventure and ollama-chat, agents that saw only the choice
+model wrote held-out cases (each site's test/voice-heldout.json - none before) and a second batch of phrasings, the
+batch's missing forms went into the match models, and the batch into the dev cases. With 1.0.1, before and after, 28
+voices:
+
+| Held-out cases | In the match model | Correct when in it | Correct | 8 voices | None acted |
+| --- | --- | --- | --- | --- | --- |
+| adventure, before | 75.9% | 76.8% | 58.7% | 64.5% | 41 of 1400 |
+| adventure, after | 89.5% | 75.4% | 67.6% | 75.1% | 40 of 1400 |
+| ollama-chat, before | 72.5% | 87.9% | 65.5% | 68.8% | 9 of 1428 |
+| ollama-chat, after | 83.4% | 87.3% | 73.9% | 78.5% | 8 of 1428 |
+
+Adventure's held-out remarks act 2.9% of the time with either match model - over the sites' 1% (not tuned on: they're
+held out). The phrasings no pattern can take are ordinals ("the first conversation" - a number slot's words are
+numbers), 16 of ollama-chat's batch: a voice-commands change.
+
+The phrase model's triples, a prototype (scratch copies of the decoder and voice-commands' compiler - nothing
+released): the compiler counts each expected phrase's triples, and across the joins (a prefix's last two words and a
+command phrase's first, a prefix's last word and a command phrase's first two; the same for the suffixes); where the
+phrases have the two words before, the phrases' part of the language model is the triple's share x the triple's
+probability + the rest x the pair's, and the decoder recombines on the word before, too, there only (elsewhere, as
+before). The dev cases (adventure's first 228 phrasings, the bank's), 8 voices, the same cached speech:
+
+| Triples' share | Phrases' weight | adventure correct (none acted of 320) | the bank's (of 512) |
+| --- | --- | --- | --- |
+| none (1.0.1) | 0.97 | 86.9% (2) | 91.4% (2) |
+| 0.5 | 0.97 | 88.0% (4) | 92.7% (3) |
+| 0.8 | 0.97 | 88.5% (4) | 93.5% (4) |
+| 1 | 0.97 | 89.5% (5) | 93.5% (4) |
+| 1, pruned | 0.97 | 89.4% (6) | 93.6% (5) |
+| 1 | 0.95 | 88.4% (5) | 93.0% (4) |
+| 1 | 0.9 | 86.8% (1) | 92.0% (5) |
+
+Two points more found, and two or three more "none" acted ("uh huh" heard "enter", "can you hear me" heard "can you
+help me"). Their size: adventure's 243K triples (7.8 MB as JSON; its pairs 0.45 MB); pruned to the contexts that narrow
+the next words (fewer than the pair's) with each distribution to 2 digits, 138K, in 12,950 contexts that share 442
+distributions - a table of contexts and one of distributions is about 0.45 MB (the bank's, 0.15 MB). Not yet measured
+on commands-dev, which chooses.
+
 Next - candidates, none decided:
 
 - The network - 11 of the 15.9 points left. Each of these needs the data made again (make corpus speech people - hours)
@@ -428,9 +470,10 @@ Next - candidates, none decided:
   their last); a larger teacher's outputs as the small network's targets (it is limited by its size, not its data); more
   of LibriSpeech (train-clean-360, CC BY 4.0); and more weights - the 2 MB goal's decision.
 - A larger word file (more words and pairs) is the table above's trade: about 2 points for a megabyte.
-- The phrase model with more context than pairs - the expected phrases' triples, or their trie followed while a
-  hypothesis is in a phrase - for the commands heard as pairs that are no phrase (above: adventure's 4.6%, the bank's
-  2.3%). A change to what the decoder is given (voice-commands' compiler makes the pairs), so a release of each.
+- The phrase model's triples (the prototype above - two points more found on both sites' dev cases, and two or three
+  more none acted): choose their share and the phrases' weight on commands-dev, then the decoder takes them (picohear
+  1.1) and voice-commands' compiler makes them, pruned, as a table of contexts and one of distributions (its 1.1) -
+  either release works without the other (a model without triples is decoded as now).
 
 
 ## Before: People's Speech
