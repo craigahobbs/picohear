@@ -43,7 +43,8 @@ A whole utterance at a time - after a voice detector hears its end:
 - **Expected phrases.** Each is its spoken-form words ("show page two", not "show page 2"), each in the word list - a
   word that isn't has its phones: `{'text': 'open zorbify', 'phones': 'OW P AH N | Z AO R B IH F AY'}` (ARPAbet without
   stress digits - `PHONES` - as PicoVox's pronunciations give them, " | " between words). `phraseModel` makes their
-  model ahead (a site's build, say) - `expect` takes it, too. `expect([])` expects nothing.
+  model ahead (a site's build, say) - of phrases each with its phones, as it has no word list - and `expect` takes it,
+  too. `expect([])` expects nothing.
 - **General speech.** `transcribe(audio, {'expected': false})` doesn't favor the expected phrases (a message, dictated).
   Hearing the same audio again - as general speech, after its phrases - reuses the network's work.
 - **In a worker.** `transcribe` takes about 6% of the utterance's length (Node, an Apple M3 Max: 120 ms for two
@@ -52,7 +53,8 @@ A whole utterance at a time - after a voice detector hears its end:
   Loading takes 55 MB of memory, and each `expect` about 50 ms.
 
 Audio that isn't a `Float32Array`, has a sample that isn't a number, or has a sample rate out of range, and a phrase
-with a word not in the word list and no phones, or phones that aren't `PHONES`, throw an error.
+that isn't its words (or its words and their phones), has a word not in the word list and no phones, or has phones
+that aren't `PHONES`, throw an error - a failed `expect` keeps the phrases before.
 
 
 ## How it works

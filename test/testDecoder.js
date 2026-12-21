@@ -175,6 +175,18 @@ test('phraseModel', () => {
 });
 
 
+test('phraseModel, phrases that aren\'t a list of words and their phones', () => {
+    for (const phrases of ['go back', null, {'text': 'a', 'phones': 'AH'}]) {
+        assert.throws(() => phraseModel(phrases), new TypeError('PicoHear: the phrases are a list'));
+    }
+    const good = {'text': 'a', 'phones': 'AH'};
+    for (const phrase of ['a too', null, 42, {'text': 'a too'}, {'phones': 'AH | T UW'}, {'text': ['a'], 'phones': 'AH'}]) {
+        const error = new TypeError("PicoHear: phrase 1 isn't its words and their phones ({'text', 'phones'})");
+        assert.throws(() => phraseModel([good, phrase]), error);
+    }
+});
+
+
 test('phraseModel, a phrase that isn\'t its words, each with its phones', () => {
     const error = (text, phones) => new Error(`PicoHear: the phrase "${text}" isn't its words, each with its phones ("${phones}")`);
     for (const [text, phones] of [['a too', 'AH T UW'], ['a too ', 'AH | T UW'], ['a  too', 'AH | | T UW'], ['a', 'AH | T UW'], ['', '']]) {

@@ -94,8 +94,12 @@ test('PicoHear.expect - one that fails keeps the phrases before', async () => {
     );
     assert.throws(() => hear.expect([{'text': 'zorbo', 'phones': 'Z AO0 R B OW'}]), /isn't one of PHONES/);
     assert.throws(() => hear.expect([{'text': 'oh no', 'phones': 'OW'}]), /isn't its words, each with its phones/);
-    for (const phrases of ['go back', null, {'words': {}}]) {
+    for (const phrases of ['go back', null, {'words': {}}, {'words': null, 'pairs': []}]) {
         assert.throws(() => hear.expect(phrases), new TypeError("PicoHear: the phrases are a list, or their model (phraseModel's)"));
+    }
+    for (const phrase of [null, 42, {'text': 'go back'}]) {
+        const error = new TypeError("PicoHear: phrase 1 isn't its words and their phones ({'text', 'phones'})");
+        assert.throws(() => hear.expect(['go back', phrase]), error);
     }
     assert.equal(hear.transcribe(audio), 'open zorbify');
 });
