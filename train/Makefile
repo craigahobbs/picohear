@@ -32,11 +32,6 @@ clean:
 	rm -rf Makefile.base pylintrc
 
 
-# PyTorch's CPU wheel on Linux - PyPI's Linux wheels bundle CUDA (gigabytes, in each test environment); the pin
-# (== 2.15.0) matches the CPU index's local version (2.15.0+cpu). That index provides no upload times, which the
-# release age requires of every index of an install, so torch alone is installed from it, first and without the release
-# age (its pin is exact - the age chooses nothing), and everything else, torch's dependencies too, is installed from
-# PyPI, with it
-ifeq '$(shell uname -s)' 'Linux'
-RELEASE_AGE_EXCLUDE := --extra-index-url https://download.pytorch.org/whl/cpu $(shell grep '^torch==' requirements.txt)
-endif
+# PyTorch's CPU wheels on Linux - PyPI's Linux wheels bundle CUDA (gigabytes, in each test environment); the pins
+# (== 2.15.0) match the CPU index's local versions (2.15.0+cpu)
+PIP_INSTALL_ARGS := $(PIP_INSTALL_ARGS) $(if $(filter Linux,$(shell uname -s)),--extra-index-url https://download.pytorch.org/whl/cpu)
