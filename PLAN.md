@@ -463,7 +463,7 @@ the next words (fewer than the pair's) with each distribution to 2 digits, 138K,
 distributions - a table of contexts and one of distributions is about 0.45 MB (the bank's, 0.15 MB). Not yet measured
 on commands-dev, which chooses.
 
-The phrase model's triples, in the package (picohear 1.1, prepared - 2026-12-21): voice-commands' compiler counts
+The phrase model's triples, in the package (picohear 1.1.0, published - 2026-12-21): voice-commands' compiler counts
 them - each phrase's, and across the joins (a one-word command phrase after a prefix takes a suffix, as its pairs have
 it - the prototype missed it) - and picohear's phraseTriples keeps the two words that narrow the next words (fewer than
 the pairs have after the second), each probability to two digits, two words with the same next words sharing them:
@@ -500,8 +500,9 @@ adventure acts on 7 - 1.1%, over voice-commands' 1%). Measured once, 1.0.1's def
 | ollama-chat's, 1.0.1 | 73.9% | 78.4% | 7 of 1,428 |
 | ollama-chat's, 1.1 | 76.7% | 79.9% | 7 of 1,428 |
 
-The release order: picohear 1.1 first - voice-commands' compiler imports phraseTriples (its 1.1, with picohear ~1.1,
-replaces its unpublished 1.0.1) - then the sites (adventure, ollama-chat) rebuilt with both.
+Released in order - voice-commands' compiler imports phraseTriples: picohear 1.1.0, then voice-commands 1.1.0 (with
+picohear ~1.1 - its unpublished 1.0.1 folded in), both published; voice-commands' demo and adventure's site redeployed
+with both, and ollama-chat 1.8.3 prepared (its voice files vendored from them).
 
 Next - candidates, none decided:
 
