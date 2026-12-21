@@ -463,6 +463,46 @@ the next words (fewer than the pair's) with each distribution to 2 digits, 138K,
 distributions - a table of contexts and one of distributions is about 0.45 MB (the bank's, 0.15 MB). Not yet measured
 on commands-dev, which chooses.
 
+The phrase model's triples, in the package (picohear 1.1, prepared - 2026-12-21): voice-commands' compiler counts
+them - each phrase's, and across the joins (a one-word command phrase after a prefix takes a suffix, as its pairs have
+it - the prototype missed it) - and picohear's phraseTriples keeps the two words that narrow the next words (fewer than
+the pairs have after the second), each probability to two digits, two words with the same next words sharing them:
+adventure's 18,270 two words share 625 distributions, 61 KB with gzip (its pairs 95 KB); the bank's and ollama-chat's
+about 22 KB. Where the phrases have the two words before, the phrases' part of the language model is the triple's
+(commands-dev, at 0.97: the triple's alone 90.2% found, mixed with the pair's 89.1% at 0.8 and 88.2% at 0.5), and the
+hypotheses recombine on their last word and its triple's distribution. General speech is the same, word for word, and
+the time the same - then 9% less (an ended word's scores once for every next phone, and the beam's least score
+selected, not sorted). The phrases' weight, chosen with triples on commands-dev and the sites' dev cases (8 voices,
+the same cached speech - correct, and none acted):
+
+| Phrases | Weight | commands-dev (of 512) | adventure (of 656) | the bank (of 512) | ollama-chat (of 784) |
+| --- | --- | --- | --- | --- | --- |
+| Pairs (1.0.1) | 0.97 | 85.8% (0) | 84.1% (5) | 91.6% (3) | 89.4% (2) |
+| Pairs | 0.99 | 87.8% (2) | 85.6% (10) | 92.5% (4) | 90.3% (3) |
+| Triples | 0.9 | 88.2% (3) | 84.7% (5) | 92.1% (4) | 90.9% (0) |
+| Triples | 0.93 | 88.6% (3) | 85.6% (5) | 92.8% (4) | 91.4% (1) |
+| Triples | 0.95 | 89.4% (3) | 86.4% (7) | 93.1% (4) | 92.0% (1) |
+| Triples | 0.97 | 90.4% (3) | 87.5% (11) | 93.6% (4) | 92.5% (3) |
+
+Triples hold the phrases more closely, as more weight does - at equal none acted they find 1 to 2.5 points more (the
+remarks they take: "I'm going to grab a snack" heard as take, "ha ha ha", "how much money do you have" as the balance
+command's "how much money do I have" - commands-dev's three). Kept: 0.93 with triples, 0.97 without (a model without
+triples is decoded as 1.0.1 decodes it) - the most found with none acted no more than 1.0.1's on every site (at 0.95,
+adventure acts on 7 - 1.1%, over voice-commands' 1%). Measured once, 1.0.1's defaults and 1.1's: test-commands 91.5%
+-> 92.9% found (none acted 2 -> 4 of 512); the held-out cases, 28 voices:
+
+| Held-out cases | Correct | 8 voices | None acted |
+| --- | --- | --- | --- |
+| The bank's, 1.0.1 | 62.5% | 66.1% | 4 of 1,120 |
+| The bank's, 1.1 | 64.2% | 67.2% | 4 of 1,120 |
+| adventure's, 1.0.1 | 67.6% | 75.3% | 38 of 1,400 |
+| adventure's, 1.1 | 70.0% | 75.8% | 41 of 1,400 |
+| ollama-chat's, 1.0.1 | 73.9% | 78.4% | 7 of 1,428 |
+| ollama-chat's, 1.1 | 76.7% | 79.9% | 7 of 1,428 |
+
+The release order: picohear 1.1 first - voice-commands' compiler imports phraseTriples (its 1.1, with picohear ~1.1,
+replaces its unpublished 1.0.1) - then the sites (adventure, ollama-chat) rebuilt with both.
+
 Next - candidates, none decided:
 
 - The network - 11 of the 15.9 points left. Each of these needs the data made again (make corpus speech people - hours)
@@ -470,10 +510,8 @@ Next - candidates, none decided:
   their last); a larger teacher's outputs as the small network's targets (it is limited by its size, not its data); more
   of LibriSpeech (train-clean-360, CC BY 4.0); and more weights - the 2 MB goal's decision.
 - A larger word file (more words and pairs) is the table above's trade: about 2 points for a megabyte.
-- The phrase model's triples (the prototype above - two points more found on both sites' dev cases, and two or three
-  more none acted): choose their share and the phrases' weight on commands-dev, then the decoder takes them (picohear
-  1.1) and voice-commands' compiler makes them, pruned, as a table of contexts and one of distributions (its 1.1) -
-  either release works without the other (a model without triples is decoded as now).
+- Ordinal numbers in the match model ("the first conversation" - a number slot's words are numbers): voice-commands'
+  compiler and matcher - 16 of ollama-chat's second batch.
 
 
 ## Before: People's Speech
