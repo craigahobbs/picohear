@@ -35,6 +35,15 @@ test('Resampler - 8 kHz up to 16 kHz', () => {
 });
 
 
+test('Resampler - a rate that isn\'t one', () => {
+    for (const rate of [0, -48000, Infinity, Number.NaN, '48000', undefined]) {
+        const error = new RangeError(`PicoHear: the sample rate is ${rate}, not a positive number`);
+        assert.throws(() => new Resampler(rate), error);
+    }
+    assert.throws(() => new Resampler(48000, 0), new RangeError('PicoHear: the sample rate is 0, not a positive number'));
+});
+
+
 test('resample - a whole utterance, to its end', () => {
     for (const [rate, length] of [[48000, 4800], [44100, 4410], [22050, 2205], [8000, 800]]) {
         const output = resample(sine(length, rate, 440), rate);
