@@ -399,7 +399,10 @@ three clips - "hold on" heard "well done" by one voice (four cases, a context ea
 me" heard "can you home" - 1.2%, over voice-commands' 1%: its validator hasn't run with this decoder (it is
 voice-commands' to run; a site can pass its own weight to expect). The time, on the decoder's workload
 (build/pgo/bench.mjs - 200 of people-dev's clips, and 400 of test-commands' with their phrases expected): general speech
-the same as 1.0.0's (5.3 s), with phrases 5% more (2.82 s, 2.68 s).
+the same as 1.0.0's (5.3 s), with phrases 5% more (2.83 s, 2.73 s) - and then optimized, its output the same: the beam's
+least score found by sorting the scores alone, and the hypotheses below it left out before they're sorted (13% less
+time); the word histories' keys numbers, not strings (15% less) - general speech 3.83 s and with phrases 2.09 s, 30% and
+23% less than 1.0.0's.
 
 Next - candidates, none decided:
 
