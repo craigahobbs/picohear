@@ -145,6 +145,47 @@ class TestTrain(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 run_main(train_module, args)
 
+    def test_main_average_intermediate(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            speech, test, people = write_manifests(temp_dir)
+            run = os.path.join(temp_dir, 'run')
+            args = [speech, test, run, '--epochs', '2', '--channels', str(CHANNELS), '--dilations', '1,2,4', '--people', people,
+                    '--seed', '2', '--average', '0.5', '--intermediate', '0.3']
+
+            # The average is measured (people-dev chooses), and the unaveraged network on people-dev, too - six sets and the
+            # unaveraged an epoch, the second epoch's better
+            rates = iter([0.5] * 7 + [0.4] * 7)
+            with unittest.mock.patch.object(train_module, 'phone_error_rate', side_effect=lambda *args: next(rates)):
+                stdout = run_main(train_module, args)
+            self.assertIn('people-dev unaveraged ', stdout)
+            with open(os.path.join(run, 'log.jsonl'), encoding='utf-8') as file:
+                entries = [json.loads(line) for line in file]
+            self.assertIn('unaveraged', entries[0])
+
+            # The best epoch is the average's - a plain network's weights, without the intermediate output layer
+            best = torch.load(os.path.join(run, 'best.pt'))
+            last = torch.load(os.path.join(run, 'last.pt'), weights_only=False)
+            self.assertEqual(set(best['model']), set(Hearer(CLASSES, channels=CHANNELS, dilations=(1, 2, 4)).state_dict()))
+            self.assertEqual((best['epoch'], entries[1]['unaveraged']), (2, 0.4))
+            self.assertGreater(last['average']['n_averaged'].item(), 0)
+            self.assertEqual(set(last['intermediate']), {'weight', 'bias'})
+            average = {name[len('module.'):]: value for name, value in last['average'].items() if name.startswith('module.')}
+            self.assertTrue(torch.equal(best['model']['output.weight'], average['output.weight']))
+            self.assertFalse(torch.equal(last['model']['output.weight'], average['output.weight']))
+
+            # Resumed - the average and the intermediate output layer go on
+            stdout = run_main(train_module, args[:4] + ['3', '--resume'] + args[5:])
+            self.assertIn('resumed after epoch 2', stdout)
+            self.assertIn('epoch 3: loss ', stdout)
+
+            # Averaged while quantized
+            run = os.path.join(temp_dir, 'quantized')
+            stdout = run_main(train_module, [speech, test, run, '--epochs', '1', '--channels', str(CHANNELS), '--dilations', '1,2',
+                                             '--bits', '4', '--average', '0.9'])
+            self.assertIn('val-voice unaveraged ', stdout)
+            best = torch.load(os.path.join(run, 'best.pt'))
+            self.assertEqual(set(best['model']), set(Hearer(CLASSES, channels=CHANNELS, dilations=(1, 2)).state_dict()))
+
     def test_main_init(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             speech, test, people = write_manifests(temp_dir)
