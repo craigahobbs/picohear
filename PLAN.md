@@ -291,6 +291,11 @@ test-commands end to end 87.4% found, 0.5% wrong, 0.6% none acted - and 70.5% fo
 - Phonon's checkpoint is pinned (tools/voices/phonon.js - digest 58f58601e4e8, PicoVox's pin): that checkpoint and its
   voices are Apache 2.0 (ollama show phonon --license - both licenses), and the speech tool asked for "phonon",
   whichever checkpoint Ollama had.
+- The corpus's books: twelve were pinned and ten are the corpus - pg84 (above) and pg2852 too, whose Gutenberg texts
+  were revised and whose Wayback Machine captures answered 429 (its rate limit), so corpus.js skipped them; on a day
+  the captures answered, make corpus would have made another corpus than the model's. The pins are now the ten
+  (train/data/books.json), and corpus.js stops at a book no source matches - the sentences are the same file. The two
+  can be pinned again at a retraining.
 - The package's errors: a phrase that isn't its words (or its words and their phones), phrases that aren't a list, and
   a Resampler's rate that isn't a positive number (0 looped forever) threw the engine's errors, or none - now PicoHear's.
 

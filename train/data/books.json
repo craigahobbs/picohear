@@ -1,18 +1,11 @@
 {
-    "description": "make train's book texts, pinned (picohear_train): the Project Gutenberg texts the training speech is drawn from - by the URL, SHA-256, and size of the bytes the pipeline reads (the pins PicoVox trains on - its train/data/books.json), and a Wayback Machine capture of the same bytes (archive) where one is known, the fetch's fallback once Gutenberg revises a text. A text whose hash doesn't match is never used.",
+    "description": "make train's book texts, pinned (picohear_train): the Project Gutenberg texts the training speech is drawn from - by the URL, SHA-256, and size of the bytes the pipeline reads (ten of the pins PicoVox trains on - its train/data/books.json; pg84 and pg2852, never fetched for the package's model, are left out), and a Wayback Machine capture of the same bytes (archive) where one is known, the fetch's fallback once Gutenberg revises a text. A text whose hash doesn't match is never used - the corpus tool stops.",
     "books": [
         {
             "name": "pg1342",
             "url": "https://www.gutenberg.org/cache/epub/1342/pg1342.txt",
             "sha256": "3f6bb9d6f78e0293b56acd4714dd68cb7d6d1d293402031ce9d5a216bcaf9d75",
             "bytes": 772386
-        },
-        {
-            "name": "pg84",
-            "url": "https://www.gutenberg.org/cache/epub/84/pg84.txt",
-            "sha256": "7810cd483cffcf2cc8a1d8f0d5807931e69d4f48cd14149b8c76f88af82fead3",
-            "bytes": 448885,
-            "archive": "https://web.archive.org/web/20260613140413id_/https://www.gutenberg.org/cache/epub/84/pg84.txt"
         },
         {
             "name": "pg2701",
@@ -61,13 +54,6 @@
             "sha256": "38f36b510417177aa87a6a24c968e3ec63a447b7df36a9c1a7c5a3f2d9e51547",
             "bytes": 465814,
             "archive": "https://web.archive.org/web/20260630214715id_/https://www.gutenberg.org/cache/epub/174/pg174.txt"
-        },
-        {
-            "name": "pg2852",
-            "url": "https://www.gutenberg.org/cache/epub/2852/pg2852.txt",
-            "sha256": "f7c8c68729d32a5f6a04a5a9ad73d184176e66a6c76b3992c41c1ab47b427d98",
-            "bytes": 388046,
-            "archive": "https://web.archive.org/web/20260630214726id_/https://www.gutenberg.org/cache/epub/2852/pg2852.txt"
         },
         {
             "name": "pg1260",

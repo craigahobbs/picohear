@@ -36,7 +36,8 @@ async function fetchBytes(url, attempts = 5) {
 }
 
 
-// A pinned book's text (cached in downloads/books/), checked by its SHA-256 - null if no source matches
+// A pinned book's text (cached in downloads/books/), checked by its SHA-256 - an error if no source matches (a book
+// skipped would be another corpus)
 async function bookText({name, url, sha256, archive}) {
     const path = `${root}downloads/books/${name}.txt`;
     if (!existsSync(path)) {
@@ -49,7 +50,7 @@ async function bookText({name, url, sha256, archive}) {
             }
         }
         if (!existsSync(path)) {
-            return null;
+            throw new Error(`${name}: no source matches its SHA-256`);
         }
     }
     return readFileSync(path, 'utf8');
@@ -73,10 +74,6 @@ const seen = new Set();
 const lines = [];
 for (const book of books) {
     const body = await bookText(book);
-    if (body === null) {
-        console.log(`${book.name}: skipped - no source matches its SHA-256`);
-        continue;
-    }
     let count = 0;
     for (const paragraph of paragraphs(body)) {
         for (const sentence of splitSentences(paragraph)) {
