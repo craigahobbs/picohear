@@ -253,6 +253,29 @@ Kept: P-q4 is the package's network - people hear as before; macOS's voices, and
 without their engines in the training. Next: more voices whose licenses allow it (the augmentation already varies
 speed, silence, the room, noise, and the vocal tract's length).
 
+Run K (2026-12-20): P's data and settings with Kokoro's voices added - Kokoro-82M (Apache 2.0, its model and voices),
+its 28 American and British voices (two held out), 300 clips a voice, speaking the corpus's phones with their stress
+(tools/voices/kokoro.js) - the generated speech 17.8 -> 26.5 hours, about 130 in all. The speech tool's engines are
+now voice sources (tools/voices/), so better voices can be swapped in; Kokoro's files are downloaded at a pinned
+revision when it speaks, and ONNX Runtime (MIT) is installed only for it (build/speech/). Phone error: people-dev
+10.8%, test-human 11.2% (P 11.2%, 11.7%); K-q4 people-dev 11.0% (P-q4 11.5%, RWD-q4 11.4%); macOS's voices
+test-general 23.9%, test-commands 27.0% (P-q4 24.4%, 27.4%). As the package hears:
+
+| 4-bit network | people-dev word error | test-human | commands-dev, end to end (none acted) | test-commands, end to end (none acted) |
+| --- | --- | --- | --- | --- |
+| RWD-q4 | 18.7% | 19.1% | 94.0% (0.6%) | 92.0% (0.6%) |
+| P-q4 | 18.6% | 19.5% | 79.7% (0.4%) | 86.4% (1.4%) |
+| K-q4 | 17.8% | 18.2% | 79.3% (0.4%) | 87.4% (0.6%) |
+
+voice-commands' validator (8 voices): the bank's dev cases 86% -> 87% correct, none acted 7 -> 3 of 512 (RWD 92%, 2);
+the held-out cases 62% (RWD 64%), with 28 voices 56% -> 57% (RWD 66%); its slots model 94% -> 89% (160 utterances);
+ollama-chat's dev cases 89% -> 90%, none acted 0% (RWD 91%) - it passes again.
+
+Kept: K-q4 is the package's network - the best on people (test-human below even RWD's), and as good as P or a little
+better on macOS's voices. Kokoro's voices didn't bring back what macOS's voices taught: they're another kind of
+synthetic speech. Next, if the commands matter more than people: more engines and voices (a voice source each), or
+more of each voice's clips in commands' length.
+
 
 ## Before: people's speech
 

@@ -5,8 +5,8 @@
 PicoHear is speech recognition in pure JavaScript, its model about two megabytes (1.7 MB compressed): a small network
 hears phones, and a word list, a language model, and a decoder turn them into text - numbers as digits ("transfer 100
 dollars"). No dependencies, no server, no WebAssembly. It's meant for a site you talk to: its commands, expected
-phrases it favors, recognized well (86% of a banking site's commands, said by eight synthetic voices it never heard,
-matched with [voice-commands](https://github.com/craigahobbs/voice-commands)); and general speech roughly (20% word
+phrases it favors, recognized well (87% of a banking site's commands, said by eight synthetic voices it never heard,
+matched with [voice-commands](https://github.com/craigahobbs/voice-commands)); and general speech roughly (18% word
 error on LibriSpeech test-clean - a large recognizer's is a few percent).
 
 Part of the PicoVox family: [PicoVox](https://github.com/craigahobbs/picovox) speaks, PicoHear hears.
@@ -80,7 +80,8 @@ PicoHear is developed using [javascript-build](https://github.com/craigahobbs/ja
 make commit                         # tests, lint, docs, 100% coverage - and the training package's gate
 ```
 
-The model's data, training, and export (macOS - `afconvert`, and `say` for the test sets; PyTorch on Apple silicon):
+The model's data, training, and export (macOS - `afconvert`, and `say` for the test sets; PyTorch on Apple silicon;
+`make speech` speaks with Phonon through Ollama, and downloads Kokoro's model and ONNX Runtime for it):
 
 ```sh
 make corpus speech people testset   # the data: downloads/data/ (make clean keeps it; make superclean removes it)
