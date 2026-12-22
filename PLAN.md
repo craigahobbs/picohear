@@ -650,15 +650,33 @@ Shelley) heard "do i have". The decoder's settings don't mend it: the phrases' w
 (0.7, 0.9), and the blank penalty (0 to 2), alone and the last two of the phrases' and the blank's together, leave 4 to
 12 - the few with 4 or 5 find under 87.5%.
 
-The likely cause: the short words people say alone. "Yes" alone is in 3 of the 70,268 training clips; "okay", "yeah", and
-"hello" alone are in none. So the recipe's speech has replies now (tools/speech.js --replies - 36 of them, 72 clips a
-voice): 5,037 more training clips, 36.0 hours generated, 136.6 in all, the earlier clips unchanged.
+A likely cause for "yes": the short words people say alone. "Yes" alone is in 3 of the 70,268 training clips; "okay",
+"yeah", and "hello" alone are in none. So the recipe's speech has replies now (tools/speech.js --replies - 36 of them, 72
+clips a voice): 5,037 more training clips, 36.0 hours generated, 136.6 in all, the earlier clips unchanged.
 
-Running, each full2's network tuned at 4 bits for 6 epochs, not 3 (measured by about 11:00, both resumable):
+Full2's network tuned at 4 bits for 6 epochs, not 3 - a longer tuning gains nothing, and the replies didn't mend "yes"
+(both clips are of macOS's oldest engine, Eloquence):
 
-- since 09:31, on the speech before the replies: longer.sh - downloads/train/full2/quantized6 (if it's resumed, with
-  speech-clips-before-replies.jsonl as its speech's manifest, put beside clips.jsonl)
-- since 09:37, with the replies: replies.sh - downloads/train/full2/quantized-replies
+| Tuning | Phone error | Word error | Commands found | Wrong | None acted |
+| --- | --- | --- | --- | --- | --- |
+| 3 epochs | 7.8% | 12.8% | 91.4% | 0.7% | 7 |
+| 6 epochs | 7.9% | 12.8% | 91.0% | 0.9% | 11 |
+| 6 epochs, the replies | 8.0% | 13.0% | 91.3% | 0.9% | 7 |
+
+"Hmm" is the word file's fault: the voice says it with a vowel (the network hears HH AH M), and the word file has only
+HH M, so "home" - a phrase of the site's - fits best. As HH AH M in the word file: 7 -> 4 none acted for the 3 epochs'
+network (91.5% found), 7 -> 4 with the replies, 11 -> 8 for the 6 epochs', and the released network and the fallback as
+they were (3 and 4). Not in the word file yet: "hum" has the same phones, so without a site's phrases "hmm" would be
+written "hum".
+
+Where 4 bits lose (full2's phone error, 7.4%, its weights rounded without tuning: 11.7%): the depthwise kernels, 2% of
+the weights, cost as much as the pointwise, 80% of them - 8.8% with only them rounded, 9.1% with only the pointwise; the
+input, output, and squeeze-and-excitation layers cost at most 0.1 each. So the depthwise kernels are float16 now
+(model.py's convolutions, export.py) - 49 KB more, 1.25 MB, and lib/model.js reads it as it is.
+
+Running since 10:48 (measured by about 11:25, both resumable): full2's network tuned at 4 bits for 3 epochs with the
+replies, its depthwise kernels float16 - kernels.sh kernels, and with the weights averaged, kernels.sh kernels-average
+--average 0.9995 (downloads/train/full2/quantized-kernels, quantized-kernels-average).
 
 Not committed: the network's new block and the training's short averages (lib/model.js, train/, tools/speech.js, the
 Makefile, and their tests) - the training's gate passes, but the package's doesn't until lib/models/ has a network with
