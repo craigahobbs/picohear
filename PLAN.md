@@ -651,8 +651,8 @@ Shelley) heard "do i have". The decoder's settings don't mend it: the phrases' w
 12 - the few with 4 or 5 find under 87.5%.
 
 A likely cause for "yes": the short words people say alone. "Yes" alone is in 3 of the 70,268 training clips; "okay",
-"yeah", and "hello" alone are in none. So the recipe's speech has replies now (tools/speech.js --replies - 36 of them, 72
-clips a voice): 5,037 more training clips, 36.0 hours generated, 136.6 in all, the earlier clips unchanged.
+"yeah", and "hello" alone are in none. So the recipe's speech has replies now (tools/speech.js --replies - 36 of them,
+72 clips a voice): 5,037 more training clips, 36.0 hours generated, 136.6 in all, the earlier clips unchanged.
 
 Full2's network tuned at 4 bits for 6 epochs, not 3 - a longer tuning gains nothing, and the replies didn't mend "yes"
 (both clips are of macOS's oldest engine, Eloquence):
@@ -674,9 +674,10 @@ the weights, cost as much as the pointwise, 80% of them - 8.8% with only them ro
 input, output, and squeeze-and-excitation layers cost at most 0.1 each. So the depthwise kernels are float16 now
 (model.py's convolutions, export.py) - 49 KB more, 1.25 MB, and lib/model.js reads it as it is.
 
-Running since 10:48 (measured by about 11:25, both resumable): full2's network tuned at 4 bits for 3 epochs with the
-replies, its depthwise kernels float16 - kernels.sh kernels, and with the weights averaged, kernels.sh kernels-average
---average 0.9995 (downloads/train/full2/quantized-kernels, quantized-kernels-average).
+Paused since 2026-12-22, 11:03, at the user's request (nothing is running), each 1 epoch of 3 done (phone error 8.1%,
+both) - about 25 minutes left, the two together: full2's network tuned at 4 bits for 3 epochs with the replies, its
+depthwise kernels float16 - kernels.sh kernels, and with the weights averaged, kernels.sh kernels-average --average
+0.9995 (downloads/train/full2/quantized-kernels, quantized-kernels-average). The same commands resume them, and measure.
 
 Not committed: the network's new block and the training's short averages (lib/model.js, train/, tools/speech.js, the
 Makefile, and their tests) - the training's gate passes, but the package's doesn't until lib/models/ has a network with
