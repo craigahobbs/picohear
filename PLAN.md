@@ -563,8 +563,21 @@ thanks" (three). A lower phrases' weight doesn't mend it (0.8: 87.6% found, 1.8%
 run RWE's was - the books have few fillers. If the full run hears them so, too: the fillers (tools/fillers.js), spoken
 by the training's voices, in its 4-bit tuning.
 
-Running: the full run (40 epochs, then tuned at 4 bits), and beside it, 6 epochs each, more on top of the winners - 48
-squeezed channels, kernels of 15, and 14 blocks (what a bigger package would buy).
+More on top of the winners, 6 epochs each (10.65% without; the average 11.07%): 48 squeezed channels 10.49% (10.89%) -
+within the noise, for 10% more weights; kernels of 15 10.95% (11.37%) - worse; 14 blocks 9.84% (10.11%) - 0.8 points for
+25% more weights, what a bigger package would buy. None changes the full run.
+
+The full run at epoch 22 of 40 (2026-12-22; the average, unquantized): people-dev's phone error 7.6% and word error
+12.6% (15.9% released), and "hmm" isn't "home" any more (5 of 512 none acted) - but commands-dev falls to 84.1% found
+(90.6% after the 6-epoch run, 88.6% released), 1.6% wrong. It is the short ones: one word 57% found (80% after 6 epochs,
+81% released), two 77% (90%, 84%), five or more 95% (94%, 94%); every voice, with the average or without. The training
+speech has nothing so short: of its 52,669 clips none is one word, and one is under a second - the fragments DESIGN.md
+describes (tools/speech.js --fragments) weren't asked for, for this data or in any run recorded here. The longer a
+network trains, the more it leans on what only long utterances have.
+
+Running: the full run; 200 fragments of one to four words by each licensed voice (downloads/data/speech-short/); and
+then epoch 22's network tuned with them for 2 epochs - if the short commands come back and people's word error stays, the
+full run's network is tuned so, and the fragments become the recipe's (SPEECH_ARGS).
 
 Not started, each the user's decision: a larger teacher's outputs as the small network's targets (with train-clean-360,
 CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 points above); people at their own
