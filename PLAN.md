@@ -605,8 +605,68 @@ epoch 22's network tuned again as above (2 epochs, the fragments), unquantized:
 "ah", so the voices speak them, too - tools/fillers.js's, alone and before a fragment, 60 clips a voice (1.8 hours,
 downloads/data/speech-fillers/).
 
-Running: the full run's last epochs, and then its network tuned for 6 epochs (80% short stretches, the fragments, the
-fillers), tuned at 4 bits the same way, and measured.
+The full run's end (40 epochs, the average, unquantized): people-dev's phone error 7.1%, word error 12.4% - and
+commands-dev 72.0% found, 3.7% wrong: the longer it trained, the worse it heard short commands.
+
+The front end has the same fault, in every network so far: each band's mean over the utterance is removed, and a
+command's mean isn't its voice's. Commands-dev's phone error by the command's words, alone, with one average or both
+taken from its voice's joined commands:
+
+| Network | Averages | One | Two | Three | Four | Five or more |
+| --- | --- | --- | --- | --- | --- | --- |
+| The full run | Its own | 83.0% | 61.6% | 44.6% | 36.7% | 30.2% |
+| | Both the voice's | 34.2% | 26.8% | 25.6% | 23.6% | 25.5% |
+| Tuned with short stretches (80%) | Its own | 43.9% | 30.6% | 26.8% | 24.4% | 25.0% |
+| | The bands' the voice's | 39.4% | 28.4% | 25.9% | 23.4% | 24.4% |
+| | The blocks' the voice's | 41.5% | 28.6% | 26.0% | 24.1% | 26.2% |
+| | Both the voice's | 35.0% | 26.2% | 25.0% | 23.0% | 24.9% |
+
+With both, a command alone is heard as well as one joined to others (33.6% for one word) - the averages are all of it.
+So the training's short stretches are of both (train.py --short-averages).
+
+Epoch 22's network tuned for 2 epochs with both averages short (80%), unquantized: commands-dev 92.2% found (91.1% with
+the blocks' alone), 0.7% wrong, 12 of 512 none acted (6); people-dev's word error 13.1% (12.6%) - its average was still
+settling. The full run's network tuned for 6 epochs (final1 - 80%, the blocks' averages alone, the fragments and the
+fillers), unquantized: 12.2%, and 90.4% found, 0.8% wrong, 5 none acted.
+At 4 bits (3 epochs): people-dev's phone error 7.4% (7.0% unquantized), word error 12.6%, and 89.7% found, 0.7% wrong, 4
+none acted - one more than the rule allows (three are "how much money do you have" heard "do i have", as the released
+network hears it, and one "uh huh" heard "the home"). The decoder's settings, one at a time, don't mend it: a language
+model weight of 1.0 finds 91.9% (word error 12.5%) but 8 none acted, 0.6 85.6% and 4; the blank penalty (0.5 to 2) and
+the phrases' weight (0.9, 0.95) leave 4 or 5. It is the fallback, not the release.
+
+The recipe's own run (full2 - the Makefile's: make speech train quantize): the fragments and the fillers (34.3 hours
+generated, 134.9 in all), 40 epochs, half the utterances' averages short, both of them.
+
+The new block in lib/model.js, profiled: SiLU is 3.5% of its time and squeeze-and-excitation under 1%, the pointwise
+convolution three quarters. Two of its channels at a time (each frame's value read once for both), and four of the input
+convolution's bands: 601 -> 374 ms for 12.5 seconds of speech (the released network 593), its log-probabilities within
+0.0003 and its greedy phones the same.
+
+Its result (2026-12-22): unquantized, people-dev's phone error 7.4%, word error 12.4%, and commands-dev 91.8% found,
+0.6% wrong, 9 none acted. At 4 bits (3 epochs): 7.8%, 12.8%, and 91.4% found, 0.7% wrong, 7 none acted - more commands
+than the fallback (89.7%), but the rule allows 3 none acted, so it isn't the release. The seven are five clips: one
+"hmm" (Rishi - three cases) heard "home", two "yes" (Flo, Sandy) heard "cheers", two "how much money do you have" (Flo,
+Shelley) heard "do i have". The decoder's settings don't mend it: the phrases' weight (0.3 to 0.9), the language model's
+(0.7, 0.9), and the blank penalty (0 to 2), alone and the last two of the phrases' and the blank's together, leave 4 to
+12 - the few with 4 or 5 find under 87.5%.
+
+The likely cause: the short words people say alone. "Yes" alone is in 3 of the 70,268 training clips; "okay", "yeah", and
+"hello" alone are in none. So the recipe's speech has replies now (tools/speech.js --replies - 36 of them, 72 clips a
+voice): 5,037 more training clips, 36.0 hours generated, 136.6 in all, the earlier clips unchanged.
+
+Running, each full2's network tuned at 4 bits for 6 epochs, not 3 (measured by about 11:00, both resumable):
+
+- since 09:31, on the speech before the replies: longer.sh - downloads/train/full2/quantized6 (if it's resumed, with
+  speech-clips-before-replies.jsonl as its speech's manifest, put beside clips.jsonl)
+- since 09:37, with the replies: replies.sh - downloads/train/full2/quantized-replies
+
+Not committed: the network's new block and the training's short averages (lib/model.js, train/, tools/speech.js, the
+Makefile, and their tests) - the training's gate passes, but the package's doesn't until lib/models/ has a network with
+the new block. The runs' checkpoints are in downloads/train/, the scratch scripts and results in downloads/net-scratch/
+(they expect to be at the path in their S=).
+
+When one passes (people-dev's word error under 15.9%, commands-dev at least 88.6% found, at most 3 none acted): the test
+sets once, make export and words, the decoder's sweep, the sites' validation, the docs, and 1.2.0.
 
 Not started, each the user's decision: a larger teacher's outputs as the small network's targets (with train-clean-360,
 CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 points above); people at their own
