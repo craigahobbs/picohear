@@ -554,8 +554,17 @@ parabola through the last three) - 0.006 from here, as a longer run prefers a lo
 blocks it would pay for. Dropped (3 bits were still gaining at the last epoch - a longer tuning wasn't tried): 11 blocks
 at 4 bits, and 14 only in a bigger package.
 
-Running: the winners together (a rate of 0.006, SiLU, squeeze-and-excitation, kernels of 9 - 2.05M weights, about 1.17
-MB at 4 bits to today's 1.04), 6 epochs as the screening, and the full run beside it - 40 epochs, tuned at 4 bits.
+The winners together (a rate of 0.006, SiLU, squeeze-and-excitation, kernels of 9 - 2.05M weights, about 1.17 MB at 4
+bits to today's 1.04): 10.65% after 6 epochs (its average 11.07%) - the gains add up, and run K's 20 epochs reached
+10.8%. As the package hears (a scratch copy of lib/model.js with the block - on the released network, its scores and
+greedy phones are the package's), the average unquantized: people-dev's word error 14.8% (15.9% released), commands-dev
+90.6% found (88.6%), but 12 of 512 none acted (3) - "hmm" heard as "home" or "2" (four), "let me think" as "let me
+thanks" (three). A lower phrases' weight doesn't mend it (0.8: 87.6% found, 1.8% acted): it is the network's hearing, as
+run RWE's was - the books have few fillers. If the full run hears them so, too: the fillers (tools/fillers.js), spoken
+by the training's voices, in its 4-bit tuning.
+
+Running: the full run (40 epochs, then tuned at 4 bits), and beside it, 6 epochs each, more on top of the winners - 48
+squeezed channels, kernels of 15, and 14 blocks (what a bigger package would buy).
 
 Not started, each the user's decision: a larger teacher's outputs as the small network's targets (with train-clean-360,
 CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 points above); people at their own
