@@ -570,14 +570,30 @@ within the noise, for 10% more weights; kernels of 15 10.95% (11.37%) - worse; 1
 The full run at epoch 22 of 40 (2026-12-22; the average, unquantized): people-dev's phone error 7.6% and word error
 12.6% (15.9% released), and "hmm" isn't "home" any more (5 of 512 none acted) - but commands-dev falls to 84.1% found
 (90.6% after the 6-epoch run, 88.6% released), 1.6% wrong. It is the short ones: one word 57% found (80% after 6 epochs,
-81% released), two 77% (90%, 84%), five or more 95% (94%, 94%); every voice, with the average or without. The training
-speech has nothing so short: of its 52,669 clips none is one word, and one is under a second - the fragments DESIGN.md
-describes (tools/speech.js --fragments) weren't asked for, for this data or in any run recorded here. The longer a
-network trains, the more it leans on what only long utterances have.
+81% released), two 77% (90%, 84%), five or more 95% (94%, 94%); every voice, with the average or without.
 
-Running: the full run; 200 fragments of one to four words by each licensed voice (downloads/data/speech-short/); and
-then epoch 22's network tuned with them for 2 epochs - if the short commands come back and people's word error stays, the
-full run's network is tuned so, and the fragments become the recipe's (SPEECH_ARGS).
+The first guess was the training speech, and it was wrong. It has nothing so short (of 52,669 clips none is one word,
+and one is under a second - the fragments DESIGN.md describes, tools/speech.js --fragments, weren't asked for, in any
+run recorded here), so 200 fragments of one to four words by each licensed voice (13,478 clips, 6.0 hours) joined it,
+and epoch 22's network was tuned with them for 2 epochs: one-word commands still 57% found, all of them 84.7% (84.1%),
+people-dev's word error the same 12.6%. It hears the generated voices' fragments better (one word's phone error 40% ->
+30%), not the test voices'.
+
+The cause is squeeze-and-excitation's average, over an utterance too short to say what the voice is. Commands-dev's
+phone error, epoch 22's network, by the command's words:
+
+| Heard | One | Two | Three | Four | Five or more |
+| --- | --- | --- | --- | --- | --- |
+| Alone | 66.5% | 46.4% | 33.4% | 28.3% | 26.4% |
+| Joined, five commands of a voice in one utterance | 34.2% | 26.5% | 25.6% | 23.6% | 24.4% |
+| Alone, with the average of its voice's joined commands | 40.1% | 27.9% | 25.7% | 23.8% | 26.1% |
+| Alone, with 100 frames of people's average blended in | 55.6% | 41.4% | 35.3% | 30.9% | 28.1% |
+
+Blending in a typical average isn't enough, so the training has to teach it.
+
+Running: the full run; and beside it, epoch 22's network tuned again as above (2 epochs, the fragments), but with half
+of the utterances' averages, in training, of a short stretch of them (0.3 to 2 seconds, anywhere). If the short commands
+come back and people's word error stays, the full run's network is tuned so.
 
 Not started, each the user's decision: a larger teacher's outputs as the small network's targets (with train-clean-360,
 CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 points above); people at their own
