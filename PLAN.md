@@ -531,6 +531,17 @@ each candidate would have taken days):
 3. The winners together, 6 epochs, then one full run - 40 epochs, with averaged weights (every run's best epoch was near
    its last) - tuned, and measured as the package hears. The test sets once, if it is kept.
 
+The screening (2026-12-21) - people-dev's phone error after 6 epochs, the network's and its weights' average's:
+
+| Run | Network | Average |
+| --- | --- | --- |
+| Baselines (run K's recipe, seeds 1 and 2) | 15.47%, 15.46% | 15.78%, 15.66% |
+| Learning rate 0.004 (0.002) | 14.05% | 14.31% |
+| Intermediate CTC loss, 0.3 | 15.37% | 15.73% |
+
+The learning rate is the first to win - 0.008 and 0.016 are to be screened after the rest. The intermediate loss is
+within the noise (0.2 points, say) - dropped. Six epochs end far from where a full run does (run K: 10.8% in 20).
+
 Not started, each the user's decision: a larger teacher's outputs as the small network's targets (with train-clean-360,
 CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 points above); people at their own
 microphones (Common Voice, CC0 - nothing measures them today); and more than 2 MB.
