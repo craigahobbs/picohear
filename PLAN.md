@@ -536,11 +536,17 @@ The screening (2026-12-21) - people-dev's phone error after 6 epochs, the networ
 | Run | Network | Average |
 | --- | --- | --- |
 | Baselines (run K's recipe, seeds 1 and 2) | 15.47%, 15.46% | 15.78%, 15.66% |
+| Squeeze-and-excitation (24 squeezed channels in each block - 11% more weights) | 13.56% | 13.92% |
 | Learning rate 0.004 (0.002) | 14.05% | 14.31% |
+| SiLU for ReLU | 14.46% | 14.73% |
+| 14 blocks (11 - 24% more weights) | 14.55% | 14.91% |
+| Depthwise kernels of 9 (5 - 1% more weights) | 15.14% | 15.54% |
 | Intermediate CTC loss, 0.3 | 15.37% | 15.73% |
 
-The learning rate is the first to win - 0.008 and 0.016 are to be screened after the rest. The intermediate loss is
-within the noise (0.2 points, say) - dropped. Six epochs end far from where a full run does (run K: 10.8% in 20).
+The baselines differ by 0.01 points; within 0.2 is taken as noise. All but the intermediate loss win (dropped). What the
+utterance's average says is worth twice what three more blocks are, for half the weights. Six epochs end far from where a
+full run does (run K: 10.8% in 20), so what learns faster is favored. Next: learning rates of 0.008 and 0.016, 3 bits,
+and the winners together - with 11 blocks and with 14.
 
 Not started, each the user's decision: a larger teacher's outputs as the small network's targets (with train-clean-360,
 CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 points above); people at their own
