@@ -591,9 +591,22 @@ phone error, epoch 22's network, by the command's words:
 
 Blending in a typical average isn't enough, so the training has to teach it.
 
-Running: the full run; and beside it, epoch 22's network tuned again as above (2 epochs, the fragments), but with half
-of the utterances' averages, in training, of a short stretch of them (0.3 to 2 seconds, anywhere). If the short commands
-come back and people's word error stays, the full run's network is tuned so.
+It does. In training, a share of the utterances' averages are of a short stretch of them (0.3 to 2 seconds, anywhere) -
+epoch 22's network tuned again as above (2 epochs, the fragments), unquantized:
+
+| Averages of short stretches | people-dev word error | commands-dev found | Wrong | None acted | One word's phone error |
+| --- | --- | --- | --- | --- | --- |
+| None (the fragments alone) | 12.6% | 84.7% | 1.6% | 7 of 512 | 63.3% |
+| Half, epoch 1 | 12.4% | 89.4% | 1.2% | 3 | 52.8% |
+| Half, epoch 2 | 12.4% | 90.7% | 0.7% | 9 | |
+| 80%, epoch 2 | 12.6% | 91.1% | 0.8% | 6 | 43.9% |
+
+"hmm" heard as "home" comes and goes from epoch to epoch (three of the 9): the books have seven fillers but "oh" and
+"ah", so the voices speak them, too - tools/fillers.js's, alone and before a fragment, 60 clips a voice (1.8 hours,
+downloads/data/speech-fillers/).
+
+Running: the full run's last epochs, and then its network tuned for 6 epochs (80% short stretches, the fragments, the
+fillers), tuned at 4 bits the same way, and measured.
 
 Not started, each the user's decision: a larger teacher's outputs as the small network's targets (with train-clean-360,
 CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 points above); people at their own
