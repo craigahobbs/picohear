@@ -537,16 +537,25 @@ The screening (2026-12-21) - people-dev's phone error after 6 epochs, the networ
 | --- | --- | --- |
 | Baselines (run K's recipe, seeds 1 and 2) | 15.47%, 15.46% | 15.78%, 15.66% |
 | Squeeze-and-excitation (24 squeezed channels in each block - 11% more weights) | 13.56% | 13.92% |
-| Learning rate 0.004 (0.002) | 14.05% | 14.31% |
+| Learning rate 0.008 (0.002) | 13.78% | 14.03% |
+| Learning rate 0.004 | 14.05% | 14.31% |
 | SiLU for ReLU | 14.46% | 14.73% |
 | 14 blocks (11 - 24% more weights) | 14.55% | 14.91% |
+| Learning rate 0.016 | 14.58% | 14.93% |
 | Depthwise kernels of 9 (5 - 1% more weights) | 15.14% | 15.54% |
 | Intermediate CTC loss, 0.3 | 15.37% | 15.73% |
 
 The baselines differ by 0.01 points; within 0.2 is taken as noise. All but the intermediate loss win (dropped). What the
-utterance's average says is worth twice what three more blocks are, for half the weights. Six epochs end far from where a
-full run does (run K: 10.8% in 20), so what learns faster is favored. Next: learning rates of 0.008 and 0.016, 3 bits,
-and the winners together - with 11 blocks and with 14.
+utterance's average says is worth twice what three more blocks are, for half the weights. Six epochs end far from where
+a full run does (run K: 10.8% in 20), so what learns faster is favored. The learning rate's best is near 0.0067 (a
+parabola through the last three) - 0.006 from here, as a longer run prefers a lower one.
+
+3 bits: the first baseline tuned at 4 bits (3 epochs) 15.3%, at 3 bits 16.7% - 1.4 points for the bit, 0.9 for the 14
+blocks it would pay for. Dropped (3 bits were still gaining at the last epoch - a longer tuning wasn't tried): 11 blocks
+at 4 bits, and 14 only in a bigger package.
+
+Running: the winners together (a rate of 0.006, SiLU, squeeze-and-excitation, kernels of 9 - 2.05M weights, about 1.17
+MB at 4 bits to today's 1.04), 6 epochs as the screening, and the full run beside it - 40 epochs, tuned at 4 bits.
 
 Not started, each the user's decision: a larger teacher's outputs as the small network's targets (with train-clean-360,
 CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 points above); people at their own
