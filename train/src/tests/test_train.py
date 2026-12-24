@@ -14,13 +14,14 @@ import unittest.mock
 import numpy
 import torch
 from torch import nn
+from torch.nn import functional
 
 from picohear_train import train as train_module
 from picohear_train.data import CLASSES, PAD, PHONE_CLASS
 from picohear_train.features import filterbank
 from picohear_train.model import Hearer
 from picohear_train.train import (
-    batch_audio, device_rng_state, edit_distance, greedy, phone_error_rate, set_device_rng_state, spec_augment
+    batch_audio, device_rng_state, edit_distance, greedy, phone_error_rate, set_device_rng_state, short_averages, spec_augment
 )
 
 from .helpers import CHANNELS, run_main, run_module, write_manifests
@@ -67,6 +68,38 @@ class TestTrain(unittest.TestCase):
             self.assertLessEqual(masked_bands, 20)
             self.assertLessEqual(masked_frames, 8 * max(1, count // 100))
         self.assertGreater(float((frames == 0).sum()), 0)
+
+    def test_short_averages(self):
+        torch.manual_seed(12)
+        counts = torch.tensor([800, 501, 120, 20] * 50)
+        mask = (torch.arange(800)[None, :] < counts[:, None]).float()[:, None, :]
+        frames = torch.randn(200, 4, 800) * mask
+        frames = (frames - frames.sum(dim=2, keepdim=True) / counts[:, None, None]) * mask
+
+        # No short averages - the frames, and every output frame averaged
+        same, averaged = short_averages(frames, counts, 0)
+        self.assertTrue(torch.allclose(same, frames, atol=1e-5))
+        self.assertTrue(torch.equal(averaged, mask[:, :, ::2]))
+
+        # Every utterance's - 30 to 200 frames of it (all of a shorter one), one after another, their band means removed
+        short, averaged = short_averages(frames, counts, 1)
+        self.assertEqual(averaged.shape, (200, 1, 400))
+        self.assertTrue(torch.equal(averaged * mask[:, :, ::2], averaged))
+        sizes = averaged[:, 0].sum(dim=1)
+        self.assertTrue(torch.equal(sizes[3::4], torch.full((50,), 10.0)))
+        self.assertTrue(((sizes >= 15) & (sizes <= 100))[counts > 20].all())
+        self.assertGreater(len(set(sizes[0::4].tolist())), 20)
+        edges = torch.diff(functional.pad(averaged[:, 0], (1, 1)), dim=1)
+        self.assertTrue(torch.equal((edges == 1).sum(dim=1), torch.ones(200, dtype=torch.long)))
+        self.assertEqual(float((short * (1 - mask)).abs().sum()), 0)
+        self.assertTrue(torch.allclose(short[3::4], frames[3::4], atol=1e-5))
+        offsets = (short - frames)[0]
+        self.assertTrue(torch.allclose(offsets, offsets[:, :1].expand(4, 800), atol=1e-5))
+        self.assertGreater(float(offsets.abs().max()), 0.01)
+
+        # A share of them
+        _, averaged = short_averages(frames, counts, 0.5)
+        self.assertTrue(10 < int((averaged[0::4] != 1).any(dim=2).sum()) < 40)
 
     def test_edit_distance(self):
         self.assertEqual(edit_distance([], []), 0)
@@ -145,12 +178,12 @@ class TestTrain(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 run_main(train_module, args)
 
-    def test_main_average_intermediate(self):
+    def test_main_average_short_averages(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             speech, test, people = write_manifests(temp_dir)
             run = os.path.join(temp_dir, 'run')
             args = [speech, test, run, '--epochs', '2', '--channels', str(CHANNELS), '--dilations', '1,2,4', '--people', people,
-                    '--seed', '2', '--average', '0.5', '--intermediate', '0.3']
+                    '--seed', '2', '--average', '0.5', '--short-averages', '0.8']
 
             # The average is measured (people-dev chooses), and the unaveraged network on people-dev, too - six sets and the
             # unaveraged an epoch, the second epoch's better
@@ -162,18 +195,17 @@ class TestTrain(unittest.TestCase):
                 entries = [json.loads(line) for line in file]
             self.assertIn('unaveraged', entries[0])
 
-            # The best epoch is the average's - a plain network's weights, without the intermediate output layer
+            # The best epoch is the average's - a plain network's weights
             best = torch.load(os.path.join(run, 'best.pt'))
             last = torch.load(os.path.join(run, 'last.pt'), weights_only=False)
             self.assertEqual(set(best['model']), set(Hearer(CLASSES, channels=CHANNELS, dilations=(1, 2, 4)).state_dict()))
             self.assertEqual((best['epoch'], entries[1]['unaveraged']), (2, 0.4))
             self.assertGreater(last['average']['n_averaged'].item(), 0)
-            self.assertEqual(set(last['intermediate']), {'weight', 'bias'})
             average = {name[len('module.'):]: value for name, value in last['average'].items() if name.startswith('module.')}
             self.assertTrue(torch.equal(best['model']['output.weight'], average['output.weight']))
             self.assertFalse(torch.equal(last['model']['output.weight'], average['output.weight']))
 
-            # Resumed - the average and the intermediate output layer go on
+            # Resumed - the average goes on
             stdout = run_main(train_module, args[:4] + ['3', '--resume'] + args[5:])
             self.assertIn('resumed after epoch 2', stdout)
             self.assertIn('epoch 3: loss ', stdout)

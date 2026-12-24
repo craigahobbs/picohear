@@ -19,7 +19,7 @@ from picohear_train import export
 from picohear_train.data import CLASSES
 from picohear_train.export import GROUP, folded, pack, quantize, quantized, tensors, write_safetensors
 from picohear_train.features import BANDS, filterbank, log_mel
-from picohear_train.model import DILATIONS as MODEL_DILATIONS
+from picohear_train.model import DILATIONS as MODEL_DILATIONS, KERNEL, SQUEEZED
 
 from .helpers import CHANNELS, DILATIONS, clip_samples, run_main, run_module, write_checkpoint, write_wav
 
@@ -62,7 +62,10 @@ def exported_forward(arrays, dilations, frames):
                                          groups=hidden.shape[1])
         pointwise_weight = weight(f'blocks.{ix}.pointwise.weight')[:, :, None]
         pointwise = nn.functional.conv1d(convolved, pointwise_weight, weight(f'blocks.{ix}.pointwise.bias'))
-        hidden = hidden + torch.relu(pointwise)
+        mixed = nn.functional.silu(pointwise)
+        squeeze, excite = [(weight(f'blocks.{ix}.{name}.weight'), weight(f'blocks.{ix}.{name}.bias')) for name in ('squeeze', 'excite')]
+        squeezed = nn.functional.silu(nn.functional.linear(mixed.mean(dim=2), *squeeze))
+        hidden = hidden + mixed * torch.sigmoid(nn.functional.linear(squeezed, *excite))[:, :, None]
     scores = nn.functional.conv1d(hidden, weight('output.weight')[:, :, None], weight('output.bias'))
     return torch.log_softmax(scores, dim=1)[0].T
 
@@ -93,8 +96,10 @@ class TestExport(unittest.TestCase):
                 norm.running_var.uniform_(0.5, 2)
         arrays = tensors(model)
         self.assertEqual(arrays['input.weight'].shape, (CHANNELS, BANDS, 5))
-        self.assertEqual(arrays['blocks.1.depthwise.weight'].shape, (CHANNELS, 5))
+        self.assertEqual(arrays['blocks.1.depthwise.weight'].shape, (CHANNELS, KERNEL))
         self.assertEqual(arrays['blocks.1.pointwise.weight'].shape, (CHANNELS, CHANNELS))
+        self.assertEqual(arrays['blocks.1.squeeze.weight'].shape, (SQUEEZED, CHANNELS))
+        self.assertEqual(arrays['blocks.1.excite.weight'].shape, (CHANNELS, SQUEEZED))
         self.assertEqual(arrays['output.weight'].shape, (CLASSES, CHANNELS))
         self.assertTrue(all(array.dtype == numpy.float32 for array in arrays.values()))
 
@@ -141,12 +146,20 @@ class TestExport(unittest.TestCase):
         self.assertEqual(pack(numpy.array([1, 2]), 4).tolist(), [0x21])
 
     def test_quantized(self):
-        arrays = {'a.weight': numpy.ones((2, 3), dtype=numpy.float32), 'a.bias': numpy.zeros(2, dtype=numpy.float32)}
+        arrays = {
+            'a.weight': numpy.ones((2, 3), dtype=numpy.float32),
+            'a.bias': numpy.zeros(2, dtype=numpy.float32),
+            'a.depthwise.weight': numpy.full((2, 3), 0.1, dtype=numpy.float32)
+        }
         out = quantized(arrays, 5)
-        self.assertEqual(list(out), ['a.weight', 'a.weight.scales', 'a.bias'])
+        self.assertEqual(list(out), ['a.weight', 'a.weight.scales', 'a.bias', 'a.depthwise.weight'])
         self.assertEqual(unpack(out['a.weight'], 5, 6).tolist(), [30] * 6)
         self.assertTrue(numpy.allclose(out['a.weight.scales'].astype(numpy.float32) * 15, 1, atol=1e-3))
         self.assertIs(out['a.bias'], arrays['a.bias'])
+
+        # The depthwise weights aren't quantized
+        self.assertEqual(out['a.depthwise.weight'].dtype, numpy.float16)
+        self.assertTrue(numpy.allclose(out['a.depthwise.weight'], 0.1, atol=1e-4))
 
     def test_write_safetensors(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -191,7 +204,10 @@ class TestExport(unittest.TestCase):
             self.assertIn(f'{check}: 47 frames, 24 outputs', stdout)
             arrays, metadata = read_safetensors(out)
             self.assertEqual(metadata['bits'], '4')
-            self.assertEqual(json.loads(metadata['shapes'])['output.weight'], [CLASSES, CHANNELS])
+            shapes = json.loads(metadata['shapes'])
+            self.assertEqual(shapes['output.weight'], [CLASSES, CHANNELS])
+            self.assertNotIn('blocks.0.depthwise.weight', shapes)
+            self.assertEqual(arrays['blocks.0.depthwise.weight'].dtype, numpy.float16)
             self.assertEqual(arrays['output.weight'].dtype, numpy.uint8)
             self.assertEqual(arrays['output.weight.scales'].dtype, numpy.float16)
             with open(check, encoding='utf-8') as file:

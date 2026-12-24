@@ -47,7 +47,8 @@ function pack(integers, bits) {
 }
 
 
-// A small network: 2 channels, kernel 3, a block of dilation 2, 3 classes - channel 0 hears band 0, channel 1 band 1
+// A small network: 2 channels, kernel 3, a block of dilation 2, 3 classes - channel 0 hears band 0, channel 1 band 1, and
+// what the two average scales channel 0 up and channel 1 down
 const INPUT = new Array(2 * BANDS * 3).fill(0);
 INPUT[(0 * BANDS + 0) * 3 + 1] = 1;
 INPUT[(1 * BANDS + 1) * 3 + 1] = 1;
@@ -55,11 +56,15 @@ const WEIGHTS = {
     'input.weight': [[2, BANDS, 3], INPUT],
     'blocks.0.depthwise.weight': [[2, 3], [0, 1, 0, 0, 1, 0]],
     'blocks.0.pointwise.weight': [[2, 2], [1, 0, 0, 1]],
+    'blocks.0.squeeze.weight': [[1, 2], [1, 1]],
+    'blocks.0.excite.weight': [[2, 1], [1, -1]],
     'output.weight': [[3, 2], [0, 0, 1, 0, 0, 1]]
 };
 const BIASES = {
     'input.bias': [[2], [0, 0]],
     'blocks.0.pointwise.bias': [[2], [0, 0]],
+    'blocks.0.squeeze.bias': [[1], [-1]],
+    'blocks.0.excite.bias': [[2], [0, 1]],
     'output.bias': [[3], [0, 0, 0]]
 };
 
@@ -173,8 +178,12 @@ test('Hearer.logProbs', () => {
     const logProbs = hearer.logProbs(frames, 4);
     assert.equal(logProbs.length, 2 * 3);
 
-    // Output 0 sees frame 0 (channel 0: 2), output 1 frame 2 (channel 1: 3); the block doubles each (the residual)
-    const expected = [[0, 4, 0], [0, 0, 6]].map((scores) => {
+    // Output 0 sees frame 0 (channel 0: 2), output 1 frame 2 (channel 1: 3); the block adds each one's SiLU to it,
+    // scaled by what the channels' averages say
+    const silu = (value) => value / (1 + Math.exp(-value));
+    const sigmoid = (value) => 1 / (1 + Math.exp(-value));
+    const squeezed = silu(silu(2) / 2 + silu(3) / 2 - 1);
+    const expected = [[0, 2 + silu(2) * sigmoid(squeezed), 0], [0, 0, 3 + silu(3) * sigmoid(1 - squeezed)]].map((scores) => {
         const total = Math.log(scores.reduce((sum, score) => sum + Math.exp(score), 0));
         return scores.map((score) => score - total);
     }).flat();

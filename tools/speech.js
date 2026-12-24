@@ -7,8 +7,11 @@
 // voices the training never hears. Resumable: a clip already spoken is kept.
 //
 //     node tools/speech.js <sentences.jsonl> <out directory> [--<engine>=<clips a voice>] [--fragments=<clips a voice>]
+//         [--fillers=<clips a voice>] [--replies=<clips a voice>]
 //
-// Fragments are short utterances - one to four words of a training sentence, as a command is short.
+// Fragments are short utterances - one to four words of a training sentence, as a command is short. Fillers are the filler
+// sounds (tools/fillers.js - the books have few), half of them alone and half before a fragment. Replies are what people
+// say alone in conversation ("yes", "okay" - in the books, only within sentences).
 //
 // A voice source is a module whose default export has:
 //   engine - its name (the clips' engine, and their directory)
@@ -26,8 +29,10 @@
 // "text", "phones"}: split is "train", "val" (held-out sentences, heard voices), or "val-voice" (held-out voices)
 
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {FILLERS} from './fillers.js';
 import {createHash} from 'node:crypto';
 import kokoro from './voices/kokoro.js';
+import {label} from './librispeech.js';
 import phonon from './voices/phonon.js';
 import picovox from './voices/picovox.js';
 import process from 'node:process';
@@ -35,6 +40,11 @@ import process from 'node:process';
 
 const SOURCES = [phonon, picovox, kokoro];
 const SAMPLE_RATE = 16000;
+const REPLIES = [
+    'yes', 'no', 'yeah', 'okay', 'sure', 'maybe', 'please', 'thanks', 'thank you', 'cheers', 'hello', 'hi', 'goodbye', 'bye', 'right',
+    'all right', 'wait', 'stop', 'sorry', 'what', 'why', 'who', 'how', 'when', 'where', 'nope', 'yep', 'fine', 'good', 'great', 'never',
+    'again', 'now', 'of course', 'i see', 'never mind'
+];
 
 
 // A deterministic random number generator (mulberry32) - a clip's style and rate are its index's
@@ -53,6 +63,8 @@ const args = process.argv.slice(2);
 const option = (name, fallback) => Number(args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
 const [sentencesPath, outDir] = args.filter((arg) => !arg.startsWith('--'));
 const fragmentCount = option('fragments', 0);
+const fillerCount = option('fillers', 0);
+const replyCount = option('replies', 0);
 
 // The sentences, in a fixed shuffled order (by id); 2% are held out (val) - a clip's sentence is its own
 const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line)).
@@ -84,19 +96,49 @@ for (const source of SOURCES) {
         }
     }
 }
+
+// The short clips, by each voice that isn't held out - the next training sentence's fragments, the fillers, and the replies
+const contentId = (content) => createHash('sha256').update(content).digest('hex').slice(0, 16);
+const nextFragment = () => {
+    const sentence = training[trainNext++ % training.length];
+    const rng = random(parseInt(sentence.id.slice(0, 8), 16));
+    const words = sentence.text.split(' ');
+    const count = Math.min(words.length, 1 + Math.floor(4 * rng()));
+    const start = Math.floor(rng() * (words.length - count + 1));
+    return {
+        'text': words.slice(start, start + count).join(' '),
+        'phones': sentence.phones.split(' | ').slice(start, start + count).join(' | ')
+    };
+};
+const fillers = [...FILLERS, 'uh huh'].map(label);
+const nextFiller = (ix) => {
+    const filler = fillers[(ix >> 1) % fillers.length];
+    if (ix % 2 === 0) {
+        return filler;
+    }
+    const {text, phones} = nextFragment();
+    return {'text': `${filler.text} ${text}`, 'phones': `${filler.phones} | ${phones}`};
+};
+const heardVoices = SOURCES.flatMap((source) =>
+    source.voices.filter((voice) => !source.heldOut.has(voice)).map((voice) => [source, voice]));
+const shortSplit = (ix) => (ix % 20 === 19 ? 'val' : 'train');
 for (let ix = 0; ix < fragmentCount; ix += 1) {
-    for (const source of SOURCES) {
-        for (const voice of source.voices.filter((name) => !source.heldOut.has(name))) {
-            const sentence = training[trainNext++ % training.length];
-            const rng = random(parseInt(sentence.id.slice(0, 8), 16));
-            const words = sentence.text.split(' ');
-            const count = Math.min(words.length, 1 + Math.floor(4 * rng()));
-            const start = Math.floor(rng() * (words.length - count + 1));
-            const text = words.slice(start, start + count).join(' ');
-            const id = createHash('sha256').update(text).digest('hex').slice(0, 16);
-            const phones = sentence.phones.split(' | ').slice(start, start + count).join(' | ');
-            addClip(source, voice, ix % 20 === 19 ? 'val' : 'train', {id, text, phones}, 'f-');
-        }
+    for (const [source, voice] of heardVoices) {
+        const clip = nextFragment();
+        addClip(source, voice, shortSplit(ix), {...clip, 'id': contentId(clip.text)}, 'f-');
+    }
+}
+for (let ix = 0; ix < fillerCount; ix += 1) {
+    for (const [source, voice] of heardVoices) {
+        const clip = nextFiller(ix);
+        addClip(source, voice, shortSplit(ix), {...clip, 'id': contentId(`${ix} ${clip.text}`)}, 'h-');
+    }
+}
+const replies = REPLIES.map(label);
+for (let ix = 0; ix < replyCount; ix += 1) {
+    for (const [source, voice] of heardVoices) {
+        const clip = replies[ix % replies.length];
+        addClip(source, voice, shortSplit(ix), {...clip, 'id': contentId(`${ix} ${clip.text}`)}, 'r-');
     }
 }
 

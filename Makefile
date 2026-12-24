@@ -68,6 +68,7 @@ $(DATA_DIR)/sentences.jsonl: tools/corpus.js train/data/books.json | build/npm.b
 	$(NODE_SHELL) node tools/corpus.js $@
 
 # (speech, people, and testset use the system's Node - Ollama, and macOS's audio tools and (to measure) its voices)
+SPEECH_ARGS ?= --fragments=200 --fillers=60 --replies=72
 speech: $(DATA_DIR)/sentences.jsonl build/npm.build build/speech.build
 	node tools/speech.js $(DATA_DIR)/sentences.jsonl $(DATA_DIR)/speech $(SPEECH_ARGS)
 
@@ -99,7 +100,8 @@ build/venv-train.build: train/requirements.txt
 # The training - its runs (hours of training, and not the same bit for bit when made again) outside build/, as the data
 # is, so make clean keeps them (make superclean removes them)
 TRAIN_DIR ?= downloads/train
-TRAIN_ARGS ?= --epochs 20 --channels 384 --dilations 1,2,4,1,2,4,1,2,4,1,2
+TRAIN_ARGS ?= --epochs 40 --channels 384 --dilations 1,2,4,1,2,4,1,2,4,1,2 --rate 0.006 --average 0.9995 $(SHORT_ARGS)
+SHORT_ARGS ?= --short-averages 0.5
 BITS ?= 4
 TRAIN_PYTHON := env PYTHONPATH=$(CURDIR)/train/src build/venv-train/bin/python -B
 
@@ -111,7 +113,8 @@ train: build/venv-train.build
 .PHONY: quantize
 quantize: build/venv-train.build
 	$(TRAIN_PYTHON) -m picohear_train.train $(DATA_DIR)/speech/clips.jsonl $(DATA_DIR)/test/clips.jsonl $(TRAIN_DIR)/quantized \
-		--people $(DATA_DIR)/people/clips.jsonl --init $(TRAIN_DIR)/run/best.pt --bits $(BITS) --epochs 3 --rate 0.0005
+		--people $(DATA_DIR)/people/clips.jsonl --init $(TRAIN_DIR)/run/best.pt --bits $(BITS) --epochs 3 --rate 0.0005 \
+		$(SHORT_ARGS)
 
 
 # The package's model: the exported network, and the words and language model - their files in build/model/, and the

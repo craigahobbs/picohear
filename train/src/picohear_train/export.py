@@ -11,9 +11,9 @@ The weights are float32, or with --bits, quantized: each output channel's weight
 groups of 32 (the last may be short), are a float16 scale per group and a signed integer per weight (from
 -(2^(bits-1) - 1) to 2^(bits-1) - 1) - the weight is their product. A quantized weight is two
 tensors, <name> (U8 - the integers plus 2^(bits-1) - 1, packed: integer i is bits i * bits to (i + 1) * bits, least
-significant first) and <name>.scales (F16); the metadata has the bits and the weights' shapes (JSON). The biases stay
-float32. Each group's scale is the one, of its largest weight over 2^(bits-1) - 1 times 0.5 to 1, that best fits it
-(least squared error).
+significant first) and <name>.scales (F16); the metadata has the bits and the quantized weights' shapes (JSON). The depthwise
+weights are float16 (few, and the network hears worse with them rounded), and the biases stay float32. Each group's
+scale is the one, of its largest weight over 2^(bits-1) - 1 times 0.5 to 1, that best fits it (least squared error).
 
     python -m picohear_train.export <model.pt> <out.safetensors> [--bits <3-8>] [--check <clip.wav> <check.json>]
 """
@@ -48,6 +48,9 @@ def tensors(model):
         out[f'blocks.{ix}.depthwise.weight'] = block.depthwise.weight[:, 0, :]
         out[f'blocks.{ix}.pointwise.weight'] = block.pointwise.weight[:, :, 0] * scale[:, None]
         out[f'blocks.{ix}.pointwise.bias'] = bias
+        for name, layer in (('squeeze', block.squeeze), ('excite', block.excite)):
+            out[f'blocks.{ix}.{name}.weight'] = layer.weight[:, :, 0]
+            out[f'blocks.{ix}.{name}.bias'] = layer.bias
     out['output.weight'] = model.output.weight[:, :, 0]
     out['output.bias'] = model.output.bias
     return {name: tensor.detach().cpu().numpy().astype(numpy.float32) for name, tensor in out.items()}
@@ -85,11 +88,13 @@ def pack(integers, bits):
     return numpy.packbits(((integers[:, None] >> numpy.arange(bits)) & 1).astype(numpy.uint8).reshape(-1), bitorder='little')
 
 
-# The tensors with their weights quantized
+# The tensors with their weights quantized - the depthwise ones float16
 def quantized(arrays, bits):
     out = {}
     for name, array in arrays.items():
-        if name.endswith('.weight'):
+        if name.endswith('.depthwise.weight'):
+            out[name] = array.astype(numpy.float16)
+        elif name.endswith('.weight'):
             integers, scales = quantize(array, bits)
             out[name] = pack(integers, bits)
             out[f'{name}.scales'] = scales
@@ -135,9 +140,10 @@ def main(argv=None):
     arrays = tensors(model)
     metadata = {'channels': state['channels'], 'dilations': json.dumps(dilations), 'epoch': state['epoch']}
     if args.bits:
+        out = quantized(arrays, args.bits)
         metadata['bits'] = args.bits
-        metadata['shapes'] = json.dumps({name: list(array.shape) for name, array in arrays.items() if name.endswith('.weight')})
-        write_safetensors(args.out, quantized(arrays, args.bits), metadata)
+        metadata['shapes'] = json.dumps({name: list(array.shape) for name, array in arrays.items() if f'{name}.scales' in out})
+        write_safetensors(args.out, out, metadata)
     else:
         write_safetensors(args.out, arrays, metadata)
     parameters = sum(array.size for array in arrays.values())

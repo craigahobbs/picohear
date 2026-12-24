@@ -13,7 +13,7 @@ from torch import nn
 from picohear_train.data import CLASSES
 from picohear_train.features import BANDS
 from picohear_train.model import (
-    DILATIONS, GROUP, Block, Hearer, MaskedNorm, Quantized, convolutions, output_frames, plain_state, quantize_weights
+    DILATIONS, GROUP, KERNEL, Block, Hearer, MaskedNorm, Quantized, convolutions, output_frames, plain_state, quantize_weights
 )
 
 from .helpers import CHANNELS
@@ -54,11 +54,21 @@ class TestModel(unittest.TestCase):
 
     def test_block(self):
         frames, mask = masked_frames(4)
-        block = Block(4, 5, 2, 0)
-        self.assertEqual(block.depthwise.padding, (4,))
-        out = block(frames, mask).detach()
+        block = Block(4, 2, 0)
+        self.assertEqual(block.depthwise.padding, (KERNEL - 1,))
+        out = block(frames, mask, mask).detach()
         self.assertEqual(out.shape, frames.shape)
         self.assertEqual(float(out[1, :, 4:].abs().sum()), 0)
+
+        # Each channel scaled by the average of the frames averaged - here, the first two
+        block.eval()
+        averaged = mask * (torch.arange(6) < 2)
+        with torch.no_grad():
+            mixed = nn.functional.silu(block.norm(block.pointwise(block.depthwise(frames)), mask))
+            squeezed = nn.functional.silu(block.squeeze(mixed[:, :, :2].mean(dim=2, keepdim=True)))
+            expected = (frames + mixed * torch.sigmoid(block.excite(squeezed))) * mask
+            self.assertTrue(torch.allclose(block(frames, mask, averaged), expected, atol=1e-6))
+            self.assertFalse(torch.allclose(block(frames, mask, mask), expected, atol=1e-6))
 
     def test_hearer(self):
         model = Hearer(CLASSES, channels=CHANNELS, dilations=(1, 2))
@@ -76,6 +86,12 @@ class TestModel(unittest.TestCase):
         log_probs = model(frames, torch.tensor([9, 5]))
         alone = model(frames[1:, :, :5], torch.tensor([5]))
         self.assertTrue(torch.allclose(log_probs[1, :3], alone[0], atol=1e-5))
+
+        # The blocks' averages of the first item's first two outputs, and of all the second's
+        averaged = torch.tensor([[1, 1, 0, 0, 0], [1, 1, 1, 0, 0]], dtype=torch.float32)[:, None, :]
+        short = model(frames, torch.tensor([9, 5]), averaged)
+        self.assertFalse(torch.allclose(short[0], log_probs[0], atol=1e-5))
+        self.assertTrue(torch.allclose(short[1, :3], log_probs[1, :3], atol=1e-5))
 
     def test_output_frames(self):
         self.assertEqual(output_frames(torch.tensor([1, 2, 3, 4, 9])).tolist(), [1, 1, 2, 2, 5])
@@ -107,7 +123,7 @@ class TestModel(unittest.TestCase):
     def test_quantize_weights(self):
         torch.manual_seed(7)
         model = Hearer(CLASSES, channels=CHANNELS, dilations=(1, 2))
-        self.assertEqual(len(convolutions(model)), 2 + 2 * 2)
+        self.assertEqual(len(convolutions(model)), 2 + 2 * 3)
         plain_keys = set(model.state_dict())
         quantize_weights(model, 4)
         model.eval()

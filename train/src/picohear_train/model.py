@@ -4,7 +4,8 @@
 """
 The network: log-mel frames (BANDS x frames, every 10 ms) to phone scores every 20 ms - a strided convolution, then
 residual blocks of a depthwise convolution over time (each channel's own filter: how a feature moves) and a pointwise
-one (the channels mixed: which features go together), dilated to see about a second, then the phone scores.
+one (the channels mixed: which features go together), dilated to see about two seconds each way, each channel then scaled
+by what the utterance's average says (squeeze-and-excitation: whose voice, which room), then the phone scores.
 """
 
 import torch
@@ -31,19 +32,31 @@ class MaskedNorm(nn.BatchNorm1d):
         return (frames - mean[None, :, None]) * scale[None, :, None] + self.bias[None, :, None]
 
 
-# A residual block: depthwise convolution (kernel, dilation), pointwise convolution, batch norm, ReLU, dropout
+# A block's depthwise kernel, and the channels its utterance's average is squeezed to
+KERNEL = 9
+SQUEEZED = 24
+
+
+# A residual block: depthwise convolution (dilated), pointwise convolution, batch norm, SiLU, squeeze-and-excitation (each
+# channel scaled, 0 to 1, by the utterance's average of the channels), dropout
 class Block(nn.Module):
 
-    def __init__(self, channels, kernel, dilation, dropout):
+    def __init__(self, channels, dilation, dropout):
         super().__init__()
-        padding = dilation * (kernel - 1) // 2
-        self.depthwise = nn.Conv1d(channels, channels, kernel, padding=padding, dilation=dilation, groups=channels, bias=False)
+        padding = dilation * (KERNEL - 1) // 2
+        self.depthwise = nn.Conv1d(channels, channels, KERNEL, padding=padding, dilation=dilation, groups=channels, bias=False)
         self.pointwise = nn.Conv1d(channels, channels, 1, bias=False)
         self.norm = MaskedNorm(channels)
+        self.squeeze = nn.Conv1d(channels, SQUEEZED, 1)
+        self.excite = nn.Conv1d(SQUEEZED, channels, 1)
         self.dropout = nn.Dropout(dropout)
 
-    def forward(self, frames, mask):
-        return (frames + self.dropout(torch.relu(self.norm(self.pointwise(self.depthwise(frames)), mask)))) * mask
+    # The frames past the utterances' ends are masked; averaged is the mask of the frames the average is of
+    def forward(self, frames, mask, averaged):
+        hidden = nn.functional.silu(self.norm(self.pointwise(self.depthwise(frames)), mask))
+        average = (hidden * averaged).sum(dim=2, keepdim=True) / averaged.sum(dim=2, keepdim=True)
+        hidden = hidden * torch.sigmoid(self.excite(nn.functional.silu(self.squeeze(average))))
+        return (frames + self.dropout(hidden)) * mask
 
 
 # The network - classes is the phones and CTC's blank
@@ -53,21 +66,22 @@ DILATIONS = (1, 2, 4, 1, 2, 4)
 
 class Hearer(nn.Module):
 
-    def __init__(self, classes, channels=256, kernel=5, dilations=DILATIONS, dropout=0):
+    def __init__(self, classes, channels=256, dilations=DILATIONS, dropout=0):
         super().__init__()
         self.input = nn.Conv1d(BANDS, channels, 5, stride=2, padding=2, bias=False)
         self.input_norm = MaskedNorm(channels)
-        self.blocks = nn.ModuleList([Block(channels, kernel, dilation, dropout) for dilation in dilations])
+        self.blocks = nn.ModuleList([Block(channels, dilation, dropout) for dilation in dilations])
         self.output = nn.Conv1d(channels, classes, 1)
 
     # Phone log-probabilities (batch x frames x classes) of log-mel frames (batch x BANDS x frames, counts) - each layer's
-    # frames past an utterance's end are zero, as a whole utterance's convolutions see at inference
-    def forward(self, frames, counts):
+    # frames past an utterance's end are zero, as a whole utterance's convolutions see at inference. averaged is the mask of
+    # the output frames the blocks' averages are of (batch x 1 x frames - the utterance's, unless the training says)
+    def forward(self, frames, counts, averaged=None):
         hidden = self.input(frames)
         mask = (torch.arange(hidden.shape[2], device=frames.device)[None, :] < output_frames(counts)[:, None]).float()[:, None, :]
         hidden = torch.relu(self.input_norm(hidden, mask)) * mask
         for block in self.blocks:
-            hidden = block(hidden, mask)
+            hidden = block(hidden, mask, mask if averaged is None else averaged)
         return torch.log_softmax(self.output(hidden), dim=1).transpose(1, 2)
 
 
@@ -99,9 +113,11 @@ class Quantized(nn.Module):
         return values.reshape(weight.shape)
 
 
-# The network's convolutions (their weights - the ones export.py quantizes)
+# The convolutions whose weights are quantized (export.py's quantized) - all but the depthwise ones: they are 2% of the
+# weights, and rounding them costs as much as rounding all the pointwise ones
 def convolutions(model):
-    return [model.input, *[layer for block in model.blocks for layer in (block.depthwise, block.pointwise)], model.output]
+    blocks = [layer for block in model.blocks for layer in (block.pointwise, block.squeeze, block.excite)]
+    return [model.input, *blocks, model.output]
 
 
 # Train a network's weights quantized

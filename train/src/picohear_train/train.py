@@ -20,7 +20,6 @@ import time
 
 import numpy
 import torch
-from torch import nn
 from torch.nn import functional
 from torch.optim import swa_utils
 
@@ -58,10 +57,21 @@ def spec_augment(frames, counts, generator):
     return frames.masked_fill_(bands.to(frames.device), 0).masked_fill_(times.to(frames.device), 0)
 
 
-# The CTC loss of a batch's phone log-probabilities (batch x frames x classes) - the clips' labels, concatenated, and
-# their lengths
-def ctc_loss(log_probs, counts, labels, label_lengths):
-    return functional.ctc_loss(log_probs.transpose(0, 1).cpu(), labels, output_frames(counts).cpu(), label_lengths, zero_infinity=True)
+# Give a share of a batch's utterances the averages of a short one - the front end's band means, and the blocks' averages,
+# of a stretch of 0.3 to 2 seconds, anywhere in the utterance. A command is too short for its averages to say what the
+# voice and the room are, so a network that only hears long utterances' averages mishears it. Returns the frames, and the
+# mask of the output frames averaged (Hearer's averaged).
+def short_averages(frames, counts, share):
+    chances = torch.rand(3, frames.shape[0], device=frames.device)
+    sizes = torch.minimum(30 + 170 * chances[0], counts).floor()
+    starts = (chances[1] * (counts - sizes + 1)).floor()
+    short = chances[2] < share
+    places = torch.arange(frames.shape[2], device=frames.device)[None, :]
+    mask = places < counts[:, None]
+    stretches = (places >= starts[:, None]) & (places < (starts + sizes)[:, None])
+    averaged = (mask & (stretches | ~short[:, None])).float()[:, None, :]
+    means = (frames * averaged).sum(dim=2, keepdim=True) / averaged.sum(dim=2, keepdim=True)
+    return (frames - means) * mask[:, None, :], averaged[:, :, ::2]
 
 
 # Edit distance between two sequences
@@ -132,8 +142,8 @@ def main(argv=None):
                         "batches' order)")
     parser.add_argument('--average', type=float, help="each step, average the weights at this decay (an exponential moving "
                         "average, 0.9995 say) - the average is measured and kept")
-    parser.add_argument('--intermediate', type=float, default=0, help="the share of a second CTC loss on the middle block's "
-                        'output (its output layer is the training\'s only - 0: none)')
+    parser.add_argument('--short-averages', type=float, default=0, help='the share of the utterances whose averages are of '
+                        "a short stretch, 0.3 to 2 seconds (as a command's are - 0: none)")
     args = parser.parse_args(argv)
     os.makedirs(args.run, exist_ok=True)
     device = training_device()
@@ -175,20 +185,7 @@ def main(argv=None):
     if args.average:
         averaged = swa_utils.AveragedModel(model, multi_avg_fn=swa_utils.get_ema_multi_avg_fn(args.average), use_buffers=True)
 
-    # The intermediate CTC loss: an output layer on the middle block's output, which a forward hook keeps - the training's
-    # alone, not the model's
-    intermediate = None
-    kept = {}
-    if args.intermediate:
-        intermediate = nn.Conv1d(args.channels, CLASSES, 1).to(device)
-
-        # (the hook's arguments are the block's)
-        def keep(_block, _inputs, output):
-            kept['middle'] = output
-
-        model.blocks[(len(model.blocks) - 1) // 2].register_forward_hook(keep)
-    trained = [*model.parameters(), *(intermediate.parameters() if intermediate is not None else [])]
-    optimizer = torch.optim.AdamW(trained, lr=args.rate, weight_decay=0.01)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=args.rate, weight_decay=0.01)
     steps_per_epoch = len(batches(train, 300, 96, 0))
     total_steps = args.epochs * steps_per_epoch
 
@@ -217,8 +214,6 @@ def main(argv=None):
         best = last['best']
         if averaged is not None:
             averaged.load_state_dict(last['average'])
-        if intermediate is not None:
-            intermediate.load_state_dict(last['intermediate'])
         first = last['epoch'] + 1
         print(f'resumed after epoch {last["epoch"]}', flush=True)
     elif os.path.exists(log_path):
@@ -230,14 +225,13 @@ def main(argv=None):
             audio, lengths = batch_audio(train, indexes, device)
             audio, lengths, item_banks = augment(audio, lengths, banks, generator)
             frames, counts = log_mel(audio, lengths, item_banks, smooth)
+            frames, averaged_frames = short_averages(frames, counts, args.short_averages)
             frames = spec_augment(frames, counts, generator)
-            log_probs = model(frames, counts)
+            log_probs = model(frames, counts, averaged_frames)
             labels = torch.tensor([label for ix in indexes for label in train[ix]['labels']], dtype=torch.long)
             label_lengths = torch.tensor([len(train[ix]['labels']) for ix in indexes], dtype=torch.long)
-            loss = ctc_loss(log_probs, counts, labels, label_lengths)
-            if intermediate is not None:
-                middle = torch.log_softmax(intermediate(kept['middle']), dim=1).transpose(1, 2)
-                loss = (1 - args.intermediate) * loss + args.intermediate * ctc_loss(middle, counts, labels, label_lengths)
+            loss = functional.ctc_loss(log_probs.transpose(0, 1).cpu(), labels, output_frames(counts).cpu(), label_lengths,
+                                       zero_infinity=True)
             optimizer.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
@@ -265,8 +259,7 @@ def main(argv=None):
         torch.save({
             'model': model.state_dict(), 'optimizer': optimizer.state_dict(), 'scheduler': scheduler.state_dict(), 'epoch': epoch,
             'best': best, 'generator': generator.get_state(), 'cpu_rng': torch.get_rng_state(),
-            'mps_rng': device_rng_state(device), 'average': averaged.state_dict() if averaged is not None else None,
-            'intermediate': intermediate.state_dict() if intermediate is not None else None
+            'mps_rng': device_rng_state(device), 'average': averaged.state_dict() if averaged is not None else None
         }, f'{last_path}.tmp')
         os.replace(f'{last_path}.tmp', last_path)
 
