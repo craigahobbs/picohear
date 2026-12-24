@@ -679,9 +679,11 @@ both) - about 25 minutes left, the two together: full2's network tuned at 4 bits
 depthwise kernels float16 - kernels.sh kernels, and with the weights averaged, kernels.sh kernels-average --average
 0.9995 (downloads/train/full2/quantized-kernels, quantized-kernels-average). The same commands resume them, and measure.
 
-Not committed: the network's new block and the training's short averages (lib/model.js, train/, tools/speech.js, the
-Makefile, and their tests) - the training's gate passes, but the package's doesn't until lib/models/ has a network with
-the new block. The runs' checkpoints are in downloads/train/, the scratch scripts and results in downloads/net-scratch/
+Parked since 2026-12-24 on the branch network-block, not main: the network's new block and the training's short averages
+(lib/model.js, train/, tools/speech.js, the Makefile, and their tests) - the training's gate passes, but the package's
+doesn't until lib/models/ has a network with the new block, so the branch merges with the network that passes. Check it
+out before resuming: the tunings have their own copy of the training's code, but measuring them reads the branch's
+lib/model.js. The runs' checkpoints are in downloads/train/, the scratch scripts and results in downloads/net-scratch/
 (they expect to be at the path in their S=).
 
 When one passes (people-dev's word error under 15.9%, commands-dev at least 88.6% found, at most 3 none acted): the test
