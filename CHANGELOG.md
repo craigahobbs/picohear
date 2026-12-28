@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.1.1 (2026-12-28)
+
+- [2c30bca](https://github.com/craigahobbs/picohear/commit/2c30bca) - make cover covers tools/, too, with tests of each tool - and a test set with few held-out sentences has each of them once for a voice
+
+- [19fc778](https://github.com/craigahobbs/picohear/commit/19fc778) - remove c8 - make cover uses Node's built-in test coverage \(javascript-build\)
+
+- [57c0004](https://github.com/craigahobbs/picohear/commit/57c0004) - Training: a step is 18% faster, its output the same - SpecAugment's masks are made on the CPU and applied at once, and a batch's samples go to the GPU as integers
+
+- [cb982ae](https://github.com/craigahobbs/picohear/commit/cb982ae) - Training: a run's seed \(--seed\), its weights' exponential moving average measured and kept \(--average\), and an intermediate CTC loss on the middle block's output \(--intermediate\) - for the network's next runs
+
+- [a948b66](https://github.com/craigahobbs/picohear/commit/a948b66) - The test set keeps a commands clip it has copied - voice-commands' speech cache is in its build/, which its make clean removes
+
+- [c0fb4e6](https://github.com/craigahobbs/picohear/commit/c0fb4e6) - PicoVox pinned at 2.0.13 - the training's labels and the word file are made by one version \(its pronunciation network retrained, 190 labels corrected, and its voices retrained\)
+
 ## 1.1.0 (2026-12-21)
 
 - [bb3ccf6](https://github.com/craigahobbs/picohear/commit/bb3ccf6) - The phrases' weight is 0.93 with triples, 0.97 without - the most found with none acted no more than 1.0.1's on the sites' dev cases
