@@ -1,37 +1,11 @@
 // Licensed under the MIT License
 // https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
+import {NETWORK_BIASES as BIASES, NETWORK_WEIGHTS as WEIGHTS, safetensors, smallNetwork} from './helpers.js';
 import {Hearer, parseSafetensors} from '../lib/model.js';
 import {BANDS} from '../lib/features.js';
 import {strict as assert} from 'node:assert';
 import test from 'node:test';
-
-
-// A safetensors file's bytes - tensors {name: [shape, values, dtype (default F32)]}
-const DTYPES = {'F32': Float32Array, 'F16': Float16Array, 'U8': Uint8Array, 'I64': BigInt64Array};
-
-function safetensors(tensors, metadata) {
-    const header = {'__metadata__': metadata};
-    const arrays = [];
-    let offset = 0;
-    for (const [name, [shape, values, dtype = 'F32']] of Object.entries(tensors)) {
-        const array = DTYPES[dtype].from(values);
-        header[name] = {dtype, shape, 'data_offsets': [offset, offset + array.byteLength]};
-        arrays.push(array);
-        offset += array.byteLength;
-    }
-    let json = JSON.stringify(header);
-    json += ' '.repeat((8 - (json.length % 8)) % 8);
-    const bytes = new Uint8Array(8 + json.length + offset);
-    new DataView(bytes.buffer).setBigUint64(0, BigInt(json.length), true);
-    bytes.set(new TextEncoder().encode(json), 8);
-    let position = 8 + json.length;
-    for (const array of arrays) {
-        bytes.set(new Uint8Array(array.buffer), position);
-        position += array.byteLength;
-    }
-    return bytes;
-}
 
 
 // Integers of bits each, packed into bytes (least significant bit first)
@@ -44,27 +18,6 @@ function pack(integers, bits) {
         }
     }
     return packed;
-}
-
-
-// A small network: 2 channels, kernel 3, a block of dilation 2, 3 classes - channel 0 hears band 0, channel 1 band 1
-const INPUT = new Array(2 * BANDS * 3).fill(0);
-INPUT[(0 * BANDS + 0) * 3 + 1] = 1;
-INPUT[(1 * BANDS + 1) * 3 + 1] = 1;
-const WEIGHTS = {
-    'input.weight': [[2, BANDS, 3], INPUT],
-    'blocks.0.depthwise.weight': [[2, 3], [0, 1, 0, 0, 1, 0]],
-    'blocks.0.pointwise.weight': [[2, 2], [1, 0, 0, 1]],
-    'output.weight': [[3, 2], [0, 0, 1, 0, 0, 1]]
-};
-const BIASES = {
-    'input.bias': [[2], [0, 0]],
-    'blocks.0.pointwise.bias': [[2], [0, 0]],
-    'output.bias': [[3], [0, 0, 0]]
-};
-
-function smallNetwork() {
-    return safetensors({...WEIGHTS, ...BIASES}, {'channels': '2', 'dilations': '[2]'});
 }
 
 

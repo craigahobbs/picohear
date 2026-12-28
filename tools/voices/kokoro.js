@@ -21,6 +21,7 @@ import {wavBytes} from '../wav.js';
 
 const REVISION = 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/';
 const SAMPLE_RATE = 24000;
+const RUNTIME = new URL('../../build/speech/', import.meta.url).href;
 
 // The ARPAbet phones in misaki's alphabet - a vowel's stress mark (primary, secondary) before it
 const CONSONANTS = {
@@ -42,7 +43,7 @@ function phoneme({ph, stress}) {
     if (ph === 'ER') {
         return stress ? `${STRESS[stress]}ɜɹ` : 'əɹ';
     }
-    return `${STRESS[stress ?? 0]}${VOWELS[ph]}`;
+    return `${STRESS[stress]}${VOWELS[ph]}`;
 }
 
 
@@ -72,8 +73,8 @@ async function download(dir, file) {
 // A worker thread: a session of its own (ONNX Runtime runs one at a time in a thread), one clip at a time - each clip's
 // phonemes as token IDs (0 before and after), and its voice's style for that many tokens
 if (!isMainThread) {
-    const {dir, clips} = workerData;
-    const ort = createRequire(new URL('../../build/speech/index.js', import.meta.url))('onnxruntime-node');
+    const {dir, clips, runtime} = workerData;
+    const ort = createRequire(new URL('index.js', runtime))('onnxruntime-node');
     const session = await ort.InferenceSession.create(`${dir}/onnx/model.onnx`, {'intraOpNumThreads': 1});
     const {vocab} = JSON.parse(readFileSync(`${dir}/tokenizer.json`, 'utf8')).model;
     const styles = {};
@@ -124,8 +125,9 @@ export default {
         };
     },
 
-    // In worker threads - the model and voices downloaded to <out directory>/models/kokoro/ first
-    async speak(clips, progress, outDir) {
+    // In worker threads - the model and voices downloaded to <out directory>/models/kokoro/ first. runtime is the directory
+    // URL whose node_modules/ has ONNX Runtime.
+    async speak(clips, progress, outDir, runtime = RUNTIME) {
         if (clips.length === 0) {
             return;
         }
@@ -135,11 +137,11 @@ export default {
         for (const voice of new Set(clips.map((clip) => clip.voice))) {
             await download(dir, `voices/${voice}.bin`);
         }
-        const jobs = Math.max(1, availableParallelism() - 4);
+        const jobs = Math.min(clips.length, Math.max(1, availableParallelism() - 4));
         await Promise.all(Array.from({'length': jobs}, (_unused, index) => new Promise((resolve, reject) => {
             const workerClips = clips.filter((_clip, ix) => ix % jobs === index).
                 map(({file, path, voice, rate, speak}) => ({file, path, voice, rate, speak}));
-            const worker = new Worker(new URL(import.meta.url), {'workerData': {dir, 'clips': workerClips}});
+            const worker = new Worker(new URL(import.meta.url), {'workerData': {dir, 'clips': workerClips, runtime}});
             worker.on('message', () => progress());
             worker.on('error', reject);
             worker.on('exit', resolve);

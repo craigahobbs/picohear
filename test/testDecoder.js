@@ -2,28 +2,9 @@
 // https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
 import {Decoder, PHONES, phraseModel, phraseTriples} from '../lib/decoder.js';
+import {WORDS, frames} from './helpers.js';
 import {strict as assert} from 'node:assert';
 import test from 'node:test';
-
-
-// A small word list: "a", "cat", "at", "two" and "too" (homophones), and "tutor" (T UW T ER - "two" is its start)
-const WORDS = {
-    'words': ['a', 'cat', 'at', 'two', 'too', 'tutor'],
-    'phones': ['AH', 'K AE T', 'AE T', 'T UW', 'T UW', 'T UW T ER'],
-    'unigrams': [-1, -2, -2, -3, -3, -4, -1],
-    'backoffs': {'6': -0.5, '0': -0.5},
-    'bigrams': {'6': [[0, -0.2]], '0': [[3, -0.1], [1, -0.3]]}
-};
-
-
-// Frames that say phones ('-' is a blank) - each frame's phone 90% likely
-function frames(...phones) {
-    const out = new Float32Array(phones.length * 40).fill(Math.log(0.1 / 39));
-    for (const [ix, phone] of phones.entries()) {
-        out[ix * 40 + (phone === '-' ? 0 : PHONES.indexOf(phone) + 1)] = Math.log(0.9);
-    }
-    return out;
-}
 
 
 test('Decoder, a word', () => {

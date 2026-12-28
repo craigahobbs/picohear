@@ -19,8 +19,9 @@ $(eval $(call WGET, https://craigahobbs.github.io/javascript-build/jsdoc.json))
 include Makefile.base
 
 
-# The development tools are linted too
+# The development tools are linted and covered, too
 LINT_ARGS := $(LINT_ARGS) tools/
+COVER_ARGS := $(COVER_ARGS) --test-coverage-include='tools/**'
 
 
 # The training package (train/ - a python-build package, picohear_train): make commit runs its gate too (its unit tests,

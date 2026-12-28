@@ -23,7 +23,10 @@ when it happens).
   `librispeech.js`), `testset.js` (the test sets), `words.js` (the word file - with `fillers.js`), `modelModule.js` (a
   model file as its module), and the measurements - `hear.js` (the package's outputs for a set - `--lead-in` for the
   commands, as a page hears them), `wer.js`, `commands.js` (with `site.js` - voice-commands' bank site, compiled by its
-  compiler: the commands and the site's phrase model), and `parity.js` (the package against PyTorch, on a clip)
+  compiler: the commands and the site's phrase model), and `parity.js` (the package against PyTorch, on a clip).
+  Tested in `test/tools/`: a tool's `main` takes its arguments, and what a test can't run (LibriSpeech and `say`, the
+  voice sources, `../voice-commands`); each command line is tested too, in a process of its own (`test/helpers.js`'s
+  `runTool`). The tests need no network, no data, and no voice engine but PicoVox
 - `train/` - the training, the python-build package `picohear_train` (`train/src/picohear_train/__init__.py` documents
   each module; its unit tests in `train/src/tests/`), run in `build/venv-train` (`make build/venv-train.build` - PyTorch
   and numpy); its data in `train/data/`
@@ -40,8 +43,8 @@ simplifying code, or preparing a release:
 [`../javascript-build/SKILL.md`](../javascript-build/SKILL.md) if that file exists, otherwise
 [https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md](https://raw.githubusercontent.com/craigahobbs/javascript-build/main/SKILL.md).
 
-`make commit` is the gate - the tests, lint (`lib/`, `test/`, and `tools/`), the documentation, and 100% coverage of
-`lib/` and `test/` - and the training package's (`make -C train commit`).
+`make commit` is the gate - the tests, lint, the documentation, and 100% coverage (`lib/`, `test/`, and `tools/`) - and
+the training package's (`make -C train commit`).
 
 ## python-build (train/)
 

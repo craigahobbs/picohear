@@ -46,16 +46,8 @@ function clipAudio(path, leadIn) {
 }
 
 
-// A worker: each of its clips' log-probabilities
-if (!isMainThread) {
-    const {modelPath, paths, leadIn} = workerData;
-    const hearer = new Hearer(await modelFile(modelPath));
-    parentPort.postMessage(paths.map((path) => {
-        const {frames, count} = logMel(clipAudio(path, leadIn));
-        return hearer.logProbs(frames, count);
-    }));
-} else {
-    const args = process.argv.slice(2);
+// Main - the clips' log-probabilities, by workers
+export async function main(args) {
     const option = (name, fallback) => Number(args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
     const [modelPath, manifest, field, value, out] = args.filter((arg) => !arg.startsWith('--'));
     const clips = readFileSync(manifest, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
@@ -75,4 +67,17 @@ if (!isMainThread) {
         'path': clip.path, 'voice': clip.voice, 'text': clip.text, 'frames': outputs[ix].length / 40
     }))));
     console.log(`${out}: ${clips.length} clips, ${outputs.reduce((sum, output) => sum + output.length / 40, 0)} frames`);
+}
+
+
+// A worker: each of its clips' log-probabilities
+if (!isMainThread) {
+    const {modelPath, paths, leadIn} = workerData;
+    const hearer = new Hearer(await modelFile(modelPath));
+    parentPort.postMessage(paths.map((path) => {
+        const {frames, count} = logMel(clipAudio(path, leadIn));
+        return hearer.logProbs(frames, count);
+    }));
+} else if (import.meta.main) {
+    await main(process.argv.slice(2));
 }

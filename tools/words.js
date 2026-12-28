@@ -31,130 +31,136 @@ import process from 'node:process';
 const DISCOUNT = 0.75;
 
 
-// Main
-const args = process.argv.slice(2);
-const option = (name, fallback) => Number(args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
-const [sentencesPath, outPath] = args.filter((arg) => !arg.startsWith('--'));
-const every = option('every', 40);
-const vocabulary = option('vocabulary', 40000);
-const keepPairs = option('pairs', 120000);
+// Main - downloadText gets the language model text (its path)
+export async function main(args, downloadText = lmText) {
+    const option = (name, fallback) => Number(args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
+    const [sentencesPath, outPath] = args.filter((arg) => !arg.startsWith('--'));
+    const every = option('every', 40);
+    const vocabulary = option('vocabulary', 40000);
+    const keepPairs = option('pairs', 120000);
 
-// The corpus's sentences (the held-out ones left out), and each word's labels
-const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
-    .filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 !== 0)
-    .map((sentence) => ({'words': sentence.text.split(' '), 'phones': sentence.phones.split(' | ')}));
-const pronunciations = new Map();
-for (const sentence of sentences) {
-    for (const [ix, word] of sentence.words.entries()) {
-        const forms = pronunciations.get(word) ?? new Map();
-        forms.set(sentence.phones[ix], (forms.get(sentence.phones[ix]) ?? 0) + 1);
-        pronunciations.set(word, forms);
-    }
-}
-
-// Each sentence's words: the corpus's, then the language model text's every k-th line (its first line is empty - read
-// again on each call)
-const textPath = await lmText();
-async function eachSentence(callback) {
+    // The corpus's sentences (the held-out ones left out), and each word's labels
+    const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line))
+        .filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 !== 0)
+        .map((sentence) => ({'words': sentence.text.split(' '), 'phones': sentence.phones.split(' | ')}));
+    const pronunciations = new Map();
     for (const sentence of sentences) {
-        callback(sentence.words);
-    }
-    let lineNumber = 0;
-    for await (const line of createInterface({'input': createReadStream(textPath).pipe(createGunzip())})) {
-        if (lineNumber % every === 0 && line !== '') {
-            callback(line.toLowerCase().split(' '));
-        }
-        lineNumber += 1;
-    }
-}
-
-// The word list: the most common words, each labeled
-const counts = new Map();
-let sentenceCount = 0;
-let wordCount = 0;
-await eachSentence((words) => {
-    sentenceCount += 1;
-    wordCount += words.length;
-    for (const word of words) {
-        counts.set(word, (counts.get(word) ?? 0) + 1);
-    }
-});
-const words = [];
-const phones = [];
-const byCount = (first, second) => counts.get(second) - counts.get(first) || (first < second ? -1 : 1);
-for (const word of [...counts.keys()].sort(byCount)) {
-    if (words.length === vocabulary) {
-        break;
-    }
-    const forms = pronunciations.get(word);
-    const commonest = forms && [...forms.entries()].sort((first, second) => second[1] - first[1])[0][0];
-    const labeled = forms ? {'text': word, 'phones': commonest} : label(word);
-    if (labeled.text === word) {
-        words.push(word);
-        phones.push(labeled.phones);
-    }
-}
-const index = new Map(words.map((word, ix) => [word, ix]));
-
-// The bigram counts
-const boundary = words.length;
-const pairs = new Map();
-await eachSentence((sentenceWords) => {
-    const ids = [boundary, ...sentenceWords.map((word) => index.get(word)), boundary];
-    for (let ix = 1; ix < ids.length; ix += 1) {
-        if (ids[ix - 1] !== undefined && ids[ix] !== undefined) {
-            const following = pairs.get(ids[ix - 1]) ?? new Map();
-            following.set(ids[ix], (following.get(ids[ix]) ?? 0) + 1);
-            pairs.set(ids[ix - 1], following);
+        for (const [ix, word] of sentence.words.entries()) {
+            const forms = pronunciations.get(word) ?? new Map();
+            forms.set(sentence.phones[ix], (forms.get(sentence.phones[ix]) ?? 0) + 1);
+            pronunciations.set(word, forms);
         }
     }
-});
 
-// Continuation probabilities: the share of distinct pairs each word ends
-const continuations = new Map();
-let pairTotal = 0;
-for (const following of pairs.values()) {
-    for (const word of following.keys()) {
-        continuations.set(word, (continuations.get(word) ?? 0) + 1);
-        pairTotal += 1;
+    // Each sentence's words: the corpus's, then the language model text's every k-th line (its first line is empty - read
+    // again on each call)
+    const textPath = await downloadText();
+    async function eachSentence(callback) {
+        for (const sentence of sentences) {
+            callback(sentence.words);
+        }
+        let lineNumber = 0;
+        for await (const line of createInterface({'input': createReadStream(textPath).pipe(createGunzip())})) {
+            if (lineNumber % every === 0 && line !== '') {
+                callback(line.toLowerCase().split(' '));
+            }
+            lineNumber += 1;
+        }
     }
-}
-// (a word only ever after words not in the list ends none - half a pair)
-const unigram = (word) => (continuations.get(word) ?? 0.5) / pairTotal;
 
-// Each context's pairs' interpolated probabilities and weighted differences, and the least difference kept
-const contexts = [...pairs.entries()].map(([context, following]) => {
-    const total = [...following.values()].reduce((sum, count) => sum + count, 0);
-    const backoff = DISCOUNT * following.size / total;
-    return [context, [...following.entries()].map(([word, count]) => {
-        const probability = (count - DISCOUNT) / total + backoff * unigram(word);
-        return [word, probability, count * Math.log(probability / (backoff * unigram(word)))];
-    })];
-});
-const differences = contexts.flatMap(([, list]) => list.map(([, , difference]) => difference)).sort((first, second) => second - first);
-const least = differences[Math.min(keepPairs, differences.length) - 1];
-
-// Each context's kept pairs, and its backoff weight
-const backoffs = {};
-const bigrams = {};
-for (const [context, list] of contexts) {
-    const kept = list.filter(([, , difference]) => difference >= least);
-    if (kept.length > 0) {
-        const keptProbability = kept.reduce((sum, [, probability]) => sum + probability, 0);
-        const keptUnigram = kept.reduce((sum, [word]) => sum + unigram(word), 0);
-        backoffs[context] = Math.log((1 - keptProbability) / (1 - keptUnigram));
-        bigrams[context] = kept.map(([word, probability]) => [word, Math.log(probability)]);
+    // The word list: the most common words, each labeled
+    const counts = new Map();
+    let sentenceCount = 0;
+    let wordCount = 0;
+    await eachSentence((words) => {
+        sentenceCount += 1;
+        wordCount += words.length;
+        for (const word of words) {
+            counts.set(word, (counts.get(word) ?? 0) + 1);
+        }
+    });
+    const words = [];
+    const phones = [];
+    const byCount = (first, second) => counts.get(second) - counts.get(first) || (first < second ? -1 : 1);
+    for (const word of [...counts.keys()].sort(byCount)) {
+        if (words.length === vocabulary) {
+            break;
+        }
+        const forms = pronunciations.get(word);
+        const commonest = forms && [...forms.entries()].sort((first, second) => second[1] - first[1])[0][0];
+        const labeled = forms ? {'text': word, 'phones': commonest} : label(word);
+        if (labeled.text === word) {
+            words.push(word);
+            phones.push(labeled.phones);
+        }
     }
+    const index = new Map(words.map((word, ix) => [word, ix]));
+
+    // The bigram counts
+    const boundary = words.length;
+    const pairs = new Map();
+    await eachSentence((sentenceWords) => {
+        const ids = [boundary, ...sentenceWords.map((word) => index.get(word)), boundary];
+        for (let ix = 1; ix < ids.length; ix += 1) {
+            if (ids[ix - 1] !== undefined && ids[ix] !== undefined) {
+                const following = pairs.get(ids[ix - 1]) ?? new Map();
+                following.set(ids[ix], (following.get(ids[ix]) ?? 0) + 1);
+                pairs.set(ids[ix - 1], following);
+            }
+        }
+    });
+
+    // Continuation probabilities: the share of distinct pairs each word ends
+    const continuations = new Map();
+    let pairTotal = 0;
+    for (const following of pairs.values()) {
+        for (const word of following.keys()) {
+            continuations.set(word, (continuations.get(word) ?? 0) + 1);
+            pairTotal += 1;
+        }
+    }
+    // (a word only ever after words not in the list ends none - half a pair)
+    const unigram = (word) => (continuations.get(word) ?? 0.5) / pairTotal;
+
+    // Each context's pairs' interpolated probabilities and weighted differences, and the least difference kept
+    const contexts = [...pairs.entries()].map(([context, following]) => {
+        const total = [...following.values()].reduce((sum, count) => sum + count, 0);
+        const backoff = DISCOUNT * following.size / total;
+        return [context, [...following.entries()].map(([word, count]) => {
+            const probability = (count - DISCOUNT) / total + backoff * unigram(word);
+            return [word, probability, count * Math.log(probability / (backoff * unigram(word)))];
+        })];
+    });
+    const differences = contexts.flatMap(([, list]) => list.map(([, , difference]) => difference)).sort((first, second) => second - first);
+    const least = differences[Math.min(keepPairs, differences.length) - 1];
+
+    // Each context's kept pairs, and its backoff weight
+    const backoffs = {};
+    const bigrams = {};
+    for (const [context, list] of contexts) {
+        const kept = list.filter(([, , difference]) => difference >= least);
+        if (kept.length > 0) {
+            const keptProbability = kept.reduce((sum, [, probability]) => sum + probability, 0);
+            const keptUnigram = kept.reduce((sum, [word]) => sum + unigram(word), 0);
+            backoffs[context] = Math.log((1 - keptProbability) / (1 - keptUnigram));
+            bigrams[context] = kept.map(([word, probability]) => [word, Math.log(probability)]);
+        }
+    }
+    const all = addWords({
+        words,
+        phones,
+        'unigrams': Array.from({'length': boundary + 1}, (_unused, word) => Math.log(unigram(word))),
+        backoffs,
+        bigrams
+    }, Object.fromEntries(FILLERS.map(label).map(({text, phones: fillerPhones}) => [text, fillerPhones])));
+    const bytes = encodeWords(all);
+    writeFileSync(outPath, bytes);
+    const pairCount = Object.values(bigrams).reduce((sum, list) => sum + list.length, 0);
+    console.log(`${outPath}: ${(bytes.length / 1e6).toFixed(2)} MB - ${all.words.length} words, ${pairCount} pairs, from ` +
+        `${sentenceCount} sentences (${(wordCount / 1e6).toFixed(1)} million words)`);
 }
-const all = addWords({
-    words,
-    phones,
-    'unigrams': Array.from({'length': boundary + 1}, (_unused, word) => Math.log(unigram(word))),
-    backoffs,
-    bigrams
-}, Object.fromEntries(FILLERS.map(label).map(({text, phones: fillerPhones}) => [text, fillerPhones])));
-const bytes = encodeWords(all);
-writeFileSync(outPath, bytes);
-const pairCount = Object.values(bigrams).reduce((sum, list) => sum + list.length, 0);
-console.log(`${outPath}: ${(bytes.length / 1e6).toFixed(2)} MB - ${all.words.length} words, ${pairCount} pairs, from ` +
-    `${sentenceCount} sentences (${(wordCount / 1e6).toFixed(1)} million words)`);
+
+
+if (import.meta.main) {
+    await main(process.argv.slice(2));
+}
