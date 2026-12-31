@@ -701,6 +701,10 @@ before. The test set's commands were copied from voice-commands' cache, which wa
 itself now, the same way. Then make train and quantize (runs/run, runs/quantized), and runs/scratch/measure.sh - which
 measures the released network first, on the same sets, for the bar.
 
+The bar, measured again on the data made again (the released network): people-dev's word error 15.9%, commands-dev 88.6%
+found, 0.5% wrong, 3 of 512 none acted - as it was, so the sets stand for the lost ones. With "hmm" as HH AH M in the word
+file (a scratch copy), the released network's are the same: 15.9%, 88.5%, 0.5%, and 3 (all "how much money do you have").
+
 When one passes (people-dev's word error under 15.9%, commands-dev at least 88.6% found, at most 3 none acted): the test
 sets once, make export and words, the decoder's sweep, the sites' validation, the docs, and 1.2.0.
 
