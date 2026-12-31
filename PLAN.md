@@ -695,6 +695,12 @@ above. So: the data made again, the recipe's run again (40 epochs, with the repl
 the depthwise kernels float16, and "hmm" in the word file as it is said (HH AH M) - another network than full2, so
 measured from the start.
 
+Started (2026-12-31): the data, on network-block with main merged. pg1342's pin no longer matched - Project Gutenberg
+revised the text (and the Wayback Machine refuses this machine) - so it is pinned again: 51,927 sentences in all, as
+before. The test set's commands were copied from voice-commands' cache, which was gone, too - tools/testset.js speaks them
+itself now, the same way. Then make train and quantize (runs/run, runs/quantized), and runs/scratch/measure.sh - which
+measures the released network first, on the same sets, for the bar.
+
 When one passes (people-dev's word error under 15.9%, commands-dev at least 88.6% found, at most 3 none acted): the test
 sets once, make export and words, the decoder's sweep, the sites' validation, the docs, and 1.2.0.
 
