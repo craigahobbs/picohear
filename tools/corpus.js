@@ -17,7 +17,7 @@ import {createHash} from 'node:crypto';
 import {loadG2p} from 'picovox/lib/g2p.js';
 import process from 'node:process';
 
-const root = new URL('..', import.meta.url).pathname;
+const ROOT = new URL('..', import.meta.url).pathname;
 const {g2pModel} = await import('picovox/lib/models/g2pModel.js');
 setPronouncer(await loadG2p(g2pModel));
 
@@ -38,7 +38,7 @@ async function fetchBytes(url, attempts = 5) {
 
 // A pinned book's text (cached in downloads/books/), checked by its SHA-256 - an error if no source matches (a book
 // skipped would be another corpus)
-async function bookText({name, url, sha256, archive}) {
+async function bookText({name, url, sha256, archive}, root) {
     const path = `${root}downloads/books/${name}.txt`;
     if (!existsSync(path)) {
         mkdirSync(`${root}downloads/books`, {'recursive': true});
@@ -67,32 +67,40 @@ function paragraphs(text) {
 }
 
 
-// Main - each book's sentences of 3 to 24 words, with their phones; a sentence's id is a hash of its words
-const [outPath] = process.argv.slice(2);
-const {books} = JSON.parse(readFileSync(`${root}train/data/books.json`, 'utf8'));
-const seen = new Set();
-const lines = [];
-for (const book of books) {
-    const body = await bookText(book);
-    let count = 0;
-    for (const paragraph of paragraphs(body)) {
-        for (const sentence of splitSentences(paragraph)) {
-            const words = textToPhrases(speechText(sentence.text)).flatMap((phrase) => phrase.words);
-            if (words.length < 3 || words.length > 24 || words.some((word) => word.phones.length === 0 || !/^[a-z']+$/i.test(word.text))) {
-                continue;
+// Main - each book's sentences of 3 to 24 words, with their phones; a sentence's id is a hash of its words. root is the
+// directory of train/data/books.json and downloads/books/.
+export async function main([outPath], root = ROOT) {
+    const {books} = JSON.parse(readFileSync(`${root}train/data/books.json`, 'utf8'));
+    const seen = new Set();
+    const lines = [];
+    for (const book of books) {
+        const body = await bookText(book, root);
+        let count = 0;
+        for (const paragraph of paragraphs(body)) {
+            for (const sentence of splitSentences(paragraph)) {
+                const words = textToPhrases(speechText(sentence.text)).flatMap((phrase) => phrase.words);
+                if (words.length < 3 || words.length > 24 ||
+                    words.some((word) => word.phones.length === 0 || !/^[a-z']+$/i.test(word.text))) {
+                    continue;
+                }
+                const text = words.map((word) => word.text.toLowerCase()).join(' ');
+                if (seen.has(text)) {
+                    continue;
+                }
+                seen.add(text);
+                const phones = words.map((word) => word.phones.map((phone) => phone.ph).join(' ')).join(' | ');
+                const id = createHash('sha256').update(text).digest('hex').slice(0, 16);
+                lines.push(JSON.stringify({id, 'book': book.name, text, phones}));
+                count += 1;
             }
-            const text = words.map((word) => word.text.toLowerCase()).join(' ');
-            if (seen.has(text)) {
-                continue;
-            }
-            seen.add(text);
-            const phones = words.map((word) => word.phones.map((phone) => phone.ph).join(' ')).join(' | ');
-            const id = createHash('sha256').update(text).digest('hex').slice(0, 16);
-            lines.push(JSON.stringify({id, 'book': book.name, text, phones}));
-            count += 1;
         }
+        console.log(`${book.name}: ${count} sentences`);
     }
-    console.log(`${book.name}: ${count} sentences`);
+    writeFileSync(outPath, `${lines.join('\n')}\n`);
+    console.log(`${outPath}: ${lines.length} sentences`);
 }
-writeFileSync(outPath, `${lines.join('\n')}\n`);
-console.log(`${outPath}: ${lines.length} sentences`);
+
+
+if (import.meta.main) {
+    await main(process.argv.slice(2));
+}

@@ -36,19 +36,25 @@ function greedy(logProbs, classes) {
 
 
 // Main
-const [modelPath, checkPath] = process.argv.slice(2);
-const check = JSON.parse(readFileSync(checkPath, 'utf8'));
-const hearer = new Hearer(await modelFile(modelPath));
-const started = performance.now();
-const {frames, count} = logMel(readWav(check.wav));
-const featuresMs = performance.now() - started;
-const logProbs = hearer.logProbs(frames, count);
-const modelMs = performance.now() - started - featuresMs;
-const largest = (ours, theirs) => Math.max(...theirs.flat().map((value, ix) => Math.abs(value - ours[ix])));
-console.log(`frames: ${count} (PyTorch ${check.frames.length}), largest difference ` +
-    `${largest(frames, check.frames).toExponential(2)} - ${featuresMs.toFixed(0)} ms`);
-console.log(`log-probabilities: ${logProbs.length / hearer.classes} (PyTorch ${check.logProbs.length}), largest difference ` +
-    `${largest(logProbs, check.logProbs).toExponential(2)} - ${modelMs.toFixed(0)} ms for ${(count / 100).toFixed(1)} s of speech`);
-const ours = greedy(logProbs, hearer.classes);
-const theirs = greedy(Float32Array.from(check.logProbs.flat()), hearer.classes);
-console.log(`greedy phones ${ours === theirs ? 'the same' : 'DIFFERENT'}: ${ours}`);
+export async function main([modelPath, checkPath]) {
+    const check = JSON.parse(readFileSync(checkPath, 'utf8'));
+    const hearer = new Hearer(await modelFile(modelPath));
+    const started = performance.now();
+    const {frames, count} = logMel(readWav(check.wav));
+    const featuresMs = performance.now() - started;
+    const logProbs = hearer.logProbs(frames, count);
+    const modelMs = performance.now() - started - featuresMs;
+    const largest = (ours, theirs) => Math.max(...theirs.flat().map((value, ix) => Math.abs(value - ours[ix])));
+    console.log(`frames: ${count} (PyTorch ${check.frames.length}), largest difference ` +
+        `${largest(frames, check.frames).toExponential(2)} - ${featuresMs.toFixed(0)} ms`);
+    console.log(`log-probabilities: ${logProbs.length / hearer.classes} (PyTorch ${check.logProbs.length}), largest difference ` +
+        `${largest(logProbs, check.logProbs).toExponential(2)} - ${modelMs.toFixed(0)} ms for ${(count / 100).toFixed(1)} s of speech`);
+    const ours = greedy(logProbs, hearer.classes);
+    const theirs = greedy(Float32Array.from(check.logProbs.flat()), hearer.classes);
+    console.log(`greedy phones ${ours === theirs ? 'the same' : 'DIFFERENT'}: ${ours}`);
+}
+
+
+if (import.meta.main) {
+    await main(process.argv.slice(2));
+}

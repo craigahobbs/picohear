@@ -100,6 +100,6 @@ repository - `../voice-commands`):
 
 ```sh
 make corpus speech people testset   # the data: downloads/data/ (make clean keeps it; make superclean removes it)
-make train quantize export          # the network: lib/models/networkModel.js (its runs: downloads/train/ - kept, too)
+make train quantize export          # the network: lib/models/networkModel.js (its runs: runs/ - no target removes them)
 make words                          # the words and language model: lib/models/wordModel.js (build/model/words.bin)
 ```

@@ -10,8 +10,8 @@
 // The manifest, <out directory>/clips.jsonl - each line {"path", "split" ("train" or "dev"), "voice", "text", "phones",
 // "seconds"}
 
+import * as librispeech from './librispeech.js';
 import {closeSync, existsSync, mkdirSync, openSync, readSync, writeFileSync} from 'node:fs';
-import {convert, label, utterances} from './librispeech.js';
 import {Buffer} from 'node:buffer';
 import process from 'node:process';
 
@@ -31,36 +31,42 @@ function wavSeconds(path) {
 }
 
 
-// Main
-const [outDir] = process.argv.slice(2);
-const clips = [];
-for (const [subset, split] of [['train-clean-100', 'train'], ['dev-clean', 'dev']]) {
-    for (const {speaker, id, flac, text} of await utterances(subset)) {
-        clips.push({'path': `${subset}/${speaker}/${id}.wav`, split, 'voice': `librispeech-${speaker}`, flac, ...label(text)});
-    }
-}
-
-// Convert the missing clips, eight at a time
-const queue = clips.filter((clip) => !existsSync(`${outDir}/${clip.path}`));
-console.log(`${clips.length} clips, ${queue.length} to convert`);
-let done = 0;
-await Promise.all(Array.from({'length': 8}, async () => {
-    while (queue.length > 0) {
-        const clip = queue.shift();
-        const path = `${outDir}/${clip.path}`;
-        mkdirSync(path.slice(0, path.lastIndexOf('/')), {'recursive': true});
-        await convert(clip.flac, path);
-        done += 1;
-        if (done % 5000 === 0) {
-            console.log(`  ${done} converted`);
+// Main - source is tools/librispeech.js
+export async function main([outDir], source = librispeech) {
+    const clips = [];
+    for (const [subset, split] of [['train-clean-100', 'train'], ['dev-clean', 'dev']]) {
+        for (const {speaker, id, flac, text} of await source.utterances(subset)) {
+            clips.push({'path': `${subset}/${speaker}/${id}.wav`, split, 'voice': `librispeech-${speaker}`, flac, ...source.label(text)});
         }
     }
-}));
 
-// The manifest
-const lines = clips.map(
-    ({'flac': _flac, ...clip}) => JSON.stringify({...clip, 'seconds': Number(wavSeconds(`${outDir}/${clip.path}`).toFixed(3))})
-);
-writeFileSync(`${outDir}/clips.jsonl`, `${lines.join('\n')}\n`);
-const count = (split) => clips.filter((clip) => clip.split === split).length;
-console.log(`${outDir}/clips.jsonl: train ${count('train')} clips, dev ${count('dev')} clips`);
+    // Convert the missing clips, eight at a time
+    const queue = clips.filter((clip) => !existsSync(`${outDir}/${clip.path}`));
+    console.log(`${clips.length} clips, ${queue.length} to convert`);
+    let done = 0;
+    await Promise.all(Array.from({'length': 8}, async () => {
+        while (queue.length > 0) {
+            const clip = queue.shift();
+            const path = `${outDir}/${clip.path}`;
+            mkdirSync(path.slice(0, path.lastIndexOf('/')), {'recursive': true});
+            await source.convert(clip.flac, path);
+            done += 1;
+            if (done % 5000 === 0) {
+                console.log(`  ${done} converted`);
+            }
+        }
+    }));
+
+    // The manifest
+    const lines = clips.map(
+        ({'flac': _flac, ...clip}) => JSON.stringify({...clip, 'seconds': Number(wavSeconds(`${outDir}/${clip.path}`).toFixed(3))})
+    );
+    writeFileSync(`${outDir}/clips.jsonl`, `${lines.join('\n')}\n`);
+    const count = (split) => clips.filter((clip) => clip.split === split).length;
+    console.log(`${outDir}/clips.jsonl: train ${count('train')} clips, dev ${count('dev')} clips`);
+}
+
+
+if (import.meta.main) {
+    await main(process.argv.slice(2));
+}

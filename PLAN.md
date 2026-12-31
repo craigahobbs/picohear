@@ -674,10 +674,11 @@ the weights, cost as much as the pointwise, 80% of them - 8.8% with only them ro
 input, output, and squeeze-and-excitation layers cost at most 0.1 each. So the depthwise kernels are float16 now
 (model.py's convolutions, export.py) - 49 KB more, 1.25 MB, and lib/model.js reads it as it is.
 
-Paused since 2026-12-22, 11:03, at the user's request (nothing is running), each 1 epoch of 3 done (phone error 8.1%,
-both) - about 25 minutes left, the two together: full2's network tuned at 4 bits for 3 epochs with the replies, its
-depthwise kernels float16 - kernels.sh kernels, and with the weights averaged, kernels.sh kernels-average --average
-0.9995 (downloads/train/full2/quantized-kernels, quantized-kernels-average). The same commands resume them, and measure.
+(Superseded - the checkpoints are lost: "The Retraining", below.) Paused since 2026-12-22, 11:03, at the user's request
+(nothing was running), each 1 epoch of 3 done (phone error 8.1%, both) - about 25 minutes left, the two together: full2's
+network tuned at 4 bits for 3 epochs with the replies, its depthwise kernels float16 - kernels.sh kernels, and with the
+weights averaged, kernels.sh kernels-average --average 0.9995 (downloads/train/full2/quantized-kernels,
+quantized-kernels-average). The same commands resume them, and measure.
 
 Parked since 2026-12-24 on the branch network-block, not main: the network's new block and the training's short averages
 (lib/model.js, train/, tools/speech.js, the Makefile, and their tests) - the training's gate passes, but the package's
@@ -685,6 +686,14 @@ doesn't until lib/models/ has a network with the new block, so the branch merges
 out before resuming: the tunings have their own copy of the training's code, but measuring them reads the branch's
 lib/model.js. The runs' checkpoints are in downloads/train/, the scratch scripts and results in downloads/net-scratch/
 (they expect to be at the path in their S=).
+
+The Retraining (2026-12-31): downloads/ was gone - most likely removed by a make superclean over all the projects on
+2026-12-30 - and with it the data, every run's checkpoints (full2's and the two paused tunings'), and the scratch
+scripts; there is no copy. It is the second time (run K's went the same way, 2026-12-21), so the training's runs are now
+in runs/ (TRAIN_DIR), which no make target removes. What is left is the recipe, on network-block, and the results
+above. So: the data made again, the recipe's run again (40 epochs, with the replies this time), its 4-bit tuning with
+the depthwise kernels float16, and "hmm" in the word file as it is said (HH AH M) - another network than full2, so
+measured from the start.
 
 When one passes (people-dev's word error under 15.9%, commands-dev at least 88.6% found, at most 3 none acted): the test
 sets once, make export and words, the decoder's sweep, the sites' validation, the docs, and 1.2.0.
@@ -756,6 +765,9 @@ No - see runs A to M.
   blank costs 1 (decode's blankPenalty); the language model's weight is 0.8 (0.7), the phrases' weight still 0.97 -
   chosen on people-dev and commands-dev: people's word error 17.8% -> 15.9% (test-human 18.2% -> 16.2%), the commands
   found 79.3% -> 86.1% (test-commands 87.4% -> 91.7%), the same size and speed
+
+- 2026-12-31 - The training's runs are in runs/ (TRAIN_DIR), not downloads/train/: make superclean - which a clean of all
+  the projects runs - removed them. No make target removes runs/
 
 - 2026-12-21 - PicoVox is pinned exactly (2.0.13): its G2P makes the training's labels and the word file's phones, so
   another version of it is another model's data. The transcribe tests say "Go back to the start." - run K's network

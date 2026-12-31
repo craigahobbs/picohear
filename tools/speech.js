@@ -59,114 +59,113 @@ function random(seed) {
 }
 
 
-const args = process.argv.slice(2);
-const option = (name, fallback) => Number(args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
-const [sentencesPath, outDir] = args.filter((arg) => !arg.startsWith('--'));
-const fragmentCount = option('fragments', 0);
-const fillerCount = option('fillers', 0);
-const replyCount = option('replies', 0);
+// Main - the clips spoken by the voice sources
+export async function main(args, sources = SOURCES) {
+    const option = (name, fallback) => Number(args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
+    const [sentencesPath, outDir] = args.filter((arg) => !arg.startsWith('--'));
+    const fragmentCount = option('fragments', 0);
+    const fillerCount = option('fillers', 0);
+    const replyCount = option('replies', 0);
 
-// The sentences, in a fixed shuffled order (by id); 2% are held out (val) - a clip's sentence is its own
-const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line)).
-    sort((first, second) => (first.id < second.id ? -1 : 1));
-const heldOut = sentences.filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 === 0);
-const training = sentences.filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 !== 0);
-let trainNext = 0;
-let valNext = 0;
-const clips = [];
-const paths = new Set();
-const addClip = (source, voice, split, {id, text, phones}, prefix = '') => {
-    const {style = null, rate = 1} = source.clip?.(random(clips.length + 1)) ?? {};
-    const name = style === null ? voice.replace(/[^A-Za-z]+/g, '-') : `${voice}-${style}`;
-    const path = `${source.engine}/${name}/${prefix}${id}.wav`;
-    if (!paths.has(path)) {
-        paths.add(path);
-        const said = source.pronounce?.(text) ?? {phones, 'speak': `${text.charAt(0).toUpperCase()}${text.slice(1)}.`};
-        clips.push({path, id, 'engine': source.engine, voice, style, rate, split, text, ...said, source});
-    }
-};
-for (const source of SOURCES) {
-    const count = option(source.engine, source.clips);
-    for (const voice of source.voices) {
-        const held = source.heldOut.has(voice);
-        for (let ix = 0; ix < (held ? Math.min(100, count) : count); ix += 1) {
-            const split = held ? 'val-voice' : (ix % 20 === 19 ? 'val' : 'train');
-            const sentence = split === 'train' ? training[trainNext++ % training.length] : heldOut[valNext++ % heldOut.length];
-            addClip(source, voice, split, sentence);
+    // The sentences, in a fixed shuffled order (by id); 2% are held out (val) - a clip's sentence is its own
+    const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line)).
+        sort((first, second) => (first.id < second.id ? -1 : 1));
+    const heldOut = sentences.filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 === 0);
+    const training = sentences.filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 !== 0);
+    let trainNext = 0;
+    let valNext = 0;
+    const clips = [];
+    const paths = new Set();
+    const addClip = (source, voice, split, {id, text, phones}, prefix = '') => {
+        const {style = null, rate = 1} = source.clip?.(random(clips.length + 1)) ?? {};
+        const name = style === null ? voice.replace(/[^A-Za-z]+/g, '-') : `${voice}-${style}`;
+        const path = `${source.engine}/${name}/${prefix}${id}.wav`;
+        if (!paths.has(path)) {
+            paths.add(path);
+            const said = source.pronounce?.(text) ?? {phones, 'speak': `${text.charAt(0).toUpperCase()}${text.slice(1)}.`};
+            clips.push({path, id, 'engine': source.engine, voice, style, rate, split, text, ...said, source});
+        }
+    };
+    for (const source of sources) {
+        const count = option(source.engine, source.clips);
+        for (const voice of source.voices) {
+            const held = source.heldOut.has(voice);
+            for (let ix = 0; ix < (held ? Math.min(100, count) : count); ix += 1) {
+                const split = held ? 'val-voice' : (ix % 20 === 19 ? 'val' : 'train');
+                const sentence = split === 'train' ? training[trainNext++ % training.length] : heldOut[valNext++ % heldOut.length];
+                addClip(source, voice, split, sentence);
+            }
         }
     }
-}
 
-// The short clips, by each voice that isn't held out - the next training sentence's fragments, the fillers, and the replies
-const contentId = (content) => createHash('sha256').update(content).digest('hex').slice(0, 16);
-const nextFragment = () => {
-    const sentence = training[trainNext++ % training.length];
-    const rng = random(parseInt(sentence.id.slice(0, 8), 16));
-    const words = sentence.text.split(' ');
-    const count = Math.min(words.length, 1 + Math.floor(4 * rng()));
-    const start = Math.floor(rng() * (words.length - count + 1));
-    return {
-        'text': words.slice(start, start + count).join(' '),
-        'phones': sentence.phones.split(' | ').slice(start, start + count).join(' | ')
+    // The short clips, by each voice that isn't held out - the next training sentence's fragments, the fillers, and the replies
+    const contentId = (content) => createHash('sha256').update(content).digest('hex').slice(0, 16);
+    const nextFragment = () => {
+        const sentence = training[trainNext++ % training.length];
+        const rng = random(parseInt(sentence.id.slice(0, 8), 16));
+        const words = sentence.text.split(' ');
+        const count = Math.min(words.length, 1 + Math.floor(4 * rng()));
+        const start = Math.floor(rng() * (words.length - count + 1));
+        return {
+            'text': words.slice(start, start + count).join(' '),
+            'phones': sentence.phones.split(' | ').slice(start, start + count).join(' | ')
+        };
     };
-};
-const fillers = [...FILLERS, 'uh huh'].map(label);
-const nextFiller = (ix) => {
-    const filler = fillers[(ix >> 1) % fillers.length];
-    if (ix % 2 === 0) {
-        return filler;
+    const fillers = [...FILLERS, 'uh huh'].map(label);
+    const nextFiller = (ix) => {
+        const filler = fillers[(ix >> 1) % fillers.length];
+        if (ix % 2 === 0) {
+            return filler;
+        }
+        const {text, phones} = nextFragment();
+        return {'text': `${filler.text} ${text}`, 'phones': `${filler.phones} | ${phones}`};
+    };
+    const replies = REPLIES.map(label);
+    const heardVoices = sources.flatMap((source) =>
+        source.voices.filter((voice) => !source.heldOut.has(voice)).map((voice) => [source, voice]));
+    const addShortClips = (count, prefix, nextClip, content) => {
+        for (let ix = 0; ix < count; ix += 1) {
+            for (const [source, voice] of heardVoices) {
+                const clip = nextClip(ix);
+                addClip(source, voice, ix % 20 === 19 ? 'val' : 'train', {...clip, 'id': contentId(content(ix, clip.text))}, prefix);
+            }
+        }
+    };
+    addShortClips(fragmentCount, 'f-', nextFragment, (_ix, text) => text);
+    addShortClips(fillerCount, 'h-', nextFiller, (ix, text) => `${ix} ${text}`);
+    addShortClips(replyCount, 'r-', (ix) => replies[ix % replies.length], (ix, text) => `${ix} ${text}`);
+
+    for (const clip of clips) {
+        clip.file = `${outDir}/${clip.path}`;
+        mkdirSync(clip.file.slice(0, clip.file.lastIndexOf('/')), {'recursive': true});
     }
-    const {text, phones} = nextFragment();
-    return {'text': `${filler.text} ${text}`, 'phones': `${filler.phones} | ${phones}`};
-};
-const heardVoices = SOURCES.flatMap((source) =>
-    source.voices.filter((voice) => !source.heldOut.has(voice)).map((voice) => [source, voice]));
-const shortSplit = (ix) => (ix % 20 === 19 ? 'val' : 'train');
-for (let ix = 0; ix < fragmentCount; ix += 1) {
-    for (const [source, voice] of heardVoices) {
-        const clip = nextFragment();
-        addClip(source, voice, shortSplit(ix), {...clip, 'id': contentId(clip.text)}, 'f-');
-    }
-}
-for (let ix = 0; ix < fillerCount; ix += 1) {
-    for (const [source, voice] of heardVoices) {
-        const clip = nextFiller(ix);
-        addClip(source, voice, shortSplit(ix), {...clip, 'id': contentId(`${ix} ${clip.text}`)}, 'h-');
-    }
-}
-const replies = REPLIES.map(label);
-for (let ix = 0; ix < replyCount; ix += 1) {
-    for (const [source, voice] of heardVoices) {
-        const clip = replies[ix % replies.length];
-        addClip(source, voice, shortSplit(ix), {...clip, 'id': contentId(`${ix} ${clip.text}`)}, 'r-');
-    }
+    const missing = clips.filter((clip) => !existsSync(clip.file));
+    console.log(`${clips.length} clips, ${missing.length} to speak`);
+
+    // Each source speaks its clips, at once
+    const started = performance.now();
+    let done = 0;
+    const progress = () => {
+        done += 1;
+        if (done % 500 === 0) {
+            console.log(`  ${done} of ${missing.length} (${((performance.now() - started) / 60000).toFixed(1)} min)`);
+        }
+    };
+    await Promise.all(sources.map((source) => source.speak(missing.filter((clip) => clip.source === source), progress, outDir)));
+
+    // The manifest - each clip's duration from its file
+    const seconds = new Map();
+    const lines = clips.map(({file, 'speak': _speak, 'source': _source, rate, ...clip}) => {
+        seconds.set(clip.path, (readFileSync(file).length - 44) / 2 / SAMPLE_RATE);
+        return JSON.stringify({...clip, 'rate': Number(rate.toFixed(3)), 'seconds': Number(seconds.get(clip.path).toFixed(3))});
+    });
+    writeFileSync(`${outDir}/clips.jsonl`, `${lines.join('\n')}\n`);
+    const hours = (split) => clips.filter((clip) => clip.split === split).reduce((total, clip) => total + seconds.get(clip.path), 0) / 3600;
+    console.log(`${outDir}/clips.jsonl: train ${hours('train').toFixed(1)} h, val ${hours('val').toFixed(1)} h, ` +
+        `val-voice ${hours('val-voice').toFixed(1)} h`);
 }
 
-for (const clip of clips) {
-    clip.file = `${outDir}/${clip.path}`;
-    mkdirSync(clip.file.slice(0, clip.file.lastIndexOf('/')), {'recursive': true});
+
+if (import.meta.main) {
+    await main(process.argv.slice(2));
 }
-const missing = clips.filter((clip) => !existsSync(clip.file));
-console.log(`${clips.length} clips, ${missing.length} to speak`);
-
-// Each source speaks its clips, at once
-const started = performance.now();
-let done = 0;
-const progress = () => {
-    done += 1;
-    if (done % 500 === 0) {
-        console.log(`  ${done} of ${missing.length} (${((performance.now() - started) / 60000).toFixed(1)} min)`);
-    }
-};
-await Promise.all(SOURCES.map((source) => source.speak(missing.filter((clip) => clip.source === source), progress, outDir)));
-
-// The manifest - each clip's duration from its file
-const seconds = new Map();
-const lines = clips.map(({file, 'speak': _speak, 'source': _source, rate, ...clip}) => {
-    seconds.set(clip.path, (readFileSync(file).length - 44) / 2 / SAMPLE_RATE);
-    return JSON.stringify({...clip, 'rate': Number(rate.toFixed(3)), 'seconds': Number(seconds.get(clip.path).toFixed(3))});
-});
-writeFileSync(`${outDir}/clips.jsonl`, `${lines.join('\n')}\n`);
-const hours = (split) => clips.filter((clip) => clip.split === split).reduce((total, clip) => total + seconds.get(clip.path), 0) / 3600;
-console.log(`${outDir}/clips.jsonl: train ${hours('train').toFixed(1)} h, val ${hours('val').toFixed(1)} h, ` +
-    `val-voice ${hours('val-voice').toFixed(1)} h`);

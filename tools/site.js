@@ -12,9 +12,10 @@ export const SITE = new URL('../../voice-commands/', import.meta.url);
 /**
  * The bank site's compiled commands
  *
+ * @param {URL} [site] - voice-commands' directory URL
  * @returns {Promise<Object>} voice-commands' compiler's compileCommands of its demo's commands.json
  */
-export async function siteCommands() {
-    const {compileCommands} = await import(new URL('tools/compileCommands.js', SITE));
-    return compileCommands(JSON.parse(readFileSync(new URL('demo/commands.json', SITE), 'utf8')));
+export async function siteCommands(site = SITE) {
+    const {compileCommands} = await import(new URL('tools/compileCommands.js', site));
+    return compileCommands(JSON.parse(readFileSync(new URL('demo/commands.json', site), 'utf8')));
 }

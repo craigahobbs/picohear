@@ -38,7 +38,7 @@ export default {
 
     // In worker threads
     async speak(clips, progress) {
-        const jobs = Math.max(1, availableParallelism() - 4);
+        const jobs = Math.min(clips.length, Math.max(1, availableParallelism() - 4));
         await Promise.all(Array.from({'length': jobs}, (_unused, index) => new Promise((resolve, reject) => {
             const workerClips = clips.filter((_clip, ix) => ix % jobs === index).
                 map(({file, voice, style, rate, speak}) => ({file, voice, style, rate, speak}));

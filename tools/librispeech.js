@@ -22,7 +22,7 @@ const SUBSETS = {
     'train-clean-100': 'd4ddd1d5a6ab303066f14971d768ee43278a5f2a0aa43dc716b0e64ecbbbf6e2'
 };
 const LM_TEXT_SHA256 = '927d47656638c2ca93566640e56bcbeb2aa4ca237b8490fe1eff7d6e610a53c7';
-const root = new URL('..', import.meta.url).pathname;
+const DIRECTORY = new URL('../downloads/librispeech', import.meta.url).pathname;
 const {g2pModel} = await import('picovox/lib/models/g2pModel.js');
 setPronouncer(await loadG2p(g2pModel));
 
@@ -57,9 +57,8 @@ export function run(command, args, timeout) {
 }
 
 
-// A download (downloads/librispeech/<name>) - fetched if missing, then checked by its SHA-256
-async function download(url, name, sha256) {
-    const directory = `${root}downloads/librispeech`;
+// A download (<directory>/<name>) - fetched if missing, then checked by its SHA-256
+async function download(url, directory, name, sha256) {
     const path = `${directory}/${name}`;
     mkdirSync(directory, {'recursive': true});
     if (!existsSync(path)) {
@@ -87,13 +86,14 @@ async function download(url, name, sha256) {
  * A LibriSpeech subset's utterances - downloaded, checked, and unpacked as needed
  *
  * @param {string} subset - The subset's name ("test-clean", "dev-clean", or "train-clean-100")
+ * @param {string} [directory] - The downloads' directory
+ * @param {Object<string, string>} [subsets] - Each subset's archive's SHA-256
  * @returns {Promise<{speaker: string, id: string, flac: string, text: string}[]>} Its utterances, in order
  */
-export async function utterances(subset) {
-    const directory = `${root}downloads/librispeech`;
+export async function utterances(subset, directory = DIRECTORY, subsets = SUBSETS) {
     const unpacked = `${directory}/LibriSpeech/${subset}`;
     if (!existsSync(unpacked)) {
-        const archive = await download(`${MIRROR}/12/${subset}.tar.gz`, `${subset}.tar.gz`, SUBSETS[subset]);
+        const archive = await download(`${MIRROR}/12/${subset}.tar.gz`, directory, `${subset}.tar.gz`, subsets[subset]);
         await run('tar', ['-xzf', archive, '-C', directory], 1800000);
     }
     const out = [];
@@ -114,10 +114,12 @@ export async function utterances(subset) {
  * LibriSpeech's language model text: 14,500 public domain books (those LibriSpeech's dev and test sets read left out),
  * normalized - a sentence a line, uppercase, numbers in words - 40 million lines, 803 million words, sorted
  *
+ * @param {string} [directory] - The downloads' directory
+ * @param {string} [sha256] - Its SHA-256
  * @returns {Promise<string>} The path of its gzipped text, downloaded and checked
  */
-export function lmText() {
-    return download(`${MIRROR}/11/librispeech-lm-norm.txt.gz`, 'librispeech-lm-norm.txt.gz', LM_TEXT_SHA256);
+export function lmText(directory = DIRECTORY, sha256 = LM_TEXT_SHA256) {
+    return download(`${MIRROR}/11/librispeech-lm-norm.txt.gz`, directory, 'librispeech-lm-norm.txt.gz', sha256);
 }
 
 
@@ -126,9 +128,10 @@ export function lmText() {
  *
  * @param {string} flac - The FLAC file
  * @param {string} path - The WAV file
+ * @param {Function} [execute] - Runs afconvert (run)
  * @returns {Promise<void>}
  */
-export async function convert(flac, path) {
-    await run('afconvert', ['-f', 'WAVE', '-d', 'LEI16@16000', flac, `${path}.tmp.wav`], 60000);
+export async function convert(flac, path, execute = run) {
+    await execute('afconvert', ['-f', 'WAVE', '-d', 'LEI16@16000', flac, `${path}.tmp.wav`], 60000);
     renameSync(`${path}.tmp.wav`, path);
 }
