@@ -5,8 +5,8 @@
 // tools/corpus.js labels the training speech):
 //
 // - general: held-out corpus sentences (the speech's "val" sentences), spoken by eight macOS voices (say - macOS only)
-// - commands: voice-commands' bank dev phrases (its commands', and its "none" phrases - not commands), from its cache of
-//   the same voices' speech (../voice-commands/build/cache - its validator's)
+// - commands: voice-commands' bank dev phrases (its commands', and its "none" phrases - not commands), spoken by the same
+//   voices (as its validator has them say it)
 // - commands-dev: the same phrases spoken by eight other macOS voices, for choosing the decoder's command settings (the
 //   phrases' weight) - the test sets choose nothing
 // (macOS's voices only measure - their license is for personal, non-commercial use, so the training never hears one)
@@ -71,29 +71,17 @@ export async function main([sentencesPath, outDir], source = librispeech, site =
         }
     }
 
-    // Commands: the bank's dev phrases, from voice-commands' cache - a clip already copied is kept (the cache is in its build/,
-    // which its make clean removes)
-    const cache = new URL('build/cache/', site).pathname;
+    // Commands and commands-dev: the bank's dev phrases, each set's voices
     const bank = JSON.parse(readFileSync(new URL('test/bank-dev.json', site), 'utf8'));
     const phrases = [...new Set([...Object.values(bank.commands).flat(), ...(bank.none ?? [])].map(
         (phrase) => (typeof phrase === 'string' ? phrase : phrase.phrase)
     ))];
-    for (const voice of VOICES) {
-        for (const phrase of phrases) {
-            const hash = createHash('sha256').update(phrase).digest('hex').slice(0, 16);
-            const cached = `${cache}${voice.replace(/[^A-Za-z]+/g, '-')}/${hash}.wav`;
-            const path = `commands/${voiceName(voice)}/${hash}.wav`;
-            if (existsSync(cached) || existsSync(`${outDir}/${path}`)) {
-                clips.push({path, 'set': 'commands', voice, cached, ...source.label(phrase)});
+    for (const [set, voices] of [['commands', VOICES], ['commands-dev', DEV_VOICES]]) {
+        for (const voice of voices) {
+            for (const phrase of phrases) {
+                const hash = createHash('sha256').update(phrase).digest('hex').slice(0, 16);
+                clips.push({'path': `${set}/${voiceName(voice)}/${hash}.wav`, set, voice, 'speak': phrase, ...source.label(phrase)});
             }
-        }
-    }
-
-    for (const voice of DEV_VOICES) {
-        for (const phrase of phrases) {
-            const hash = createHash('sha256').update(phrase).digest('hex').slice(0, 16);
-            const path = `commands-dev/${voiceName(voice)}/${hash}.wav`;
-            clips.push({path, 'set': 'commands-dev', voice, 'speak': phrase, ...source.label(phrase)});
         }
     }
 
@@ -102,7 +90,7 @@ export async function main([sentencesPath, outDir], source = librispeech, site =
         clips.push({'path': `human/${speaker}/${id}.wav`, 'set': 'human', 'voice': `librispeech-${speaker}`, flac, ...source.label(text)});
     }
 
-    // Speak, copy, or convert the missing clips, eight at a time
+    // Speak or convert the missing clips, eight at a time
     const queue = clips.filter((clip) => !existsSync(`${outDir}/${clip.path}`));
     console.log(`${clips.length} clips, ${queue.length} to make`);
     await Promise.all(Array.from({'length': 8}, async () => {
@@ -112,14 +100,12 @@ export async function main([sentencesPath, outDir], source = librispeech, site =
             mkdirSync(path.slice(0, path.lastIndexOf('/')), {'recursive': true});
             if (clip.flac !== undefined) {
                 await source.convert(clip.flac, path);
-            } else if (clip.cached === undefined) {
-                await say(clip.voice, clip.speak, path, source.run);
             } else {
-                writeFileSync(path, readFileSync(clip.cached));
+                await say(clip.voice, clip.speak, path, source.run);
             }
         }
     }));
-    const lines = clips.map(({'speak': _speak, 'cached': _cached, 'flac': _flac, ...clip}) => JSON.stringify(clip));
+    const lines = clips.map(({'speak': _speak, 'flac': _flac, ...clip}) => JSON.stringify(clip));
     writeFileSync(`${outDir}/clips.jsonl`, `${lines.join('\n')}\n`);
     const count = (set) => clips.filter((clip) => clip.set === set).length;
     console.log(`${outDir}/clips.jsonl: general ${count('general')}, commands ${count('commands')}, ` +

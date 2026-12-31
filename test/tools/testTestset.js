@@ -72,15 +72,12 @@ test('testset', async (context) => {
     const [args, site] = writeFiles(dir);
     const output = logged(context);
 
-    // The site's cache has Karen's "a cat" and "no" - and Tessa's "no" was copied before
-    mkdirSync(`${dir}/site/build/cache/Karen`, {'recursive': true});
-    writeFileSync(`${dir}/site/build/cache/Karen/${textHash('a cat')}.wav`, 'the cached cat');
-    writeFileSync(`${dir}/site/build/cache/Karen/${textHash('no')}.wav`, 'the cached no');
+    // Tessa's "no" was said before
     mkdirSync(`${dir}/test/commands/Tessa`, {'recursive': true});
-    writeFileSync(`${dir}/test/commands/Tessa/${textHash('no')}.wav`, 'the copied no');
+    writeFileSync(`${dir}/test/commands/Tessa/${textHash('no')}.wav`, 'the no before');
     await main(args, source(), site);
     assert.deepEqual(output, [
-        '1228 clips, 1227 to make', `${dir}/test/clips.jsonl: general 1200, commands 3, commands-dev 24, human 1`
+        '1249 clips, 1248 to make', `${dir}/test/clips.jsonl: general 1200, commands 24, commands-dev 24, human 1`
     ]);
 
     // General - each voice says the next 150 held-out sentences, by their IDs
@@ -94,21 +91,17 @@ test('testset', async (context) => {
     )));
     assert.equal(read(`general/Aman-English-India/${HELD_OUT[0].id}.wav`), 'Aman (English (India)): The cat sat down.');
 
-    // Commands - the site's voices' phrases, copied
+    // Commands and commands-dev - each set's voices' phrases, spoken - the one said before kept
     const command = (set, name, voice, phrase) => (
         {'path': `${set}/${name}/${textHash(phrase)}.wav`, set, voice, 'text': phrase, 'phones': `the phones of ${phrase}`}
     );
-    assert.deepEqual(clips.filter(({set}) => set === 'commands'), [
-        command('commands', 'Karen', 'Karen', 'a cat'), command('commands', 'Karen', 'Karen', 'no'),
-        command('commands', 'Tessa', 'Tessa', 'no')
-    ]);
-    assert.equal(read(`commands/Karen/${textHash('a cat')}.wav`), 'the cached cat');
-    assert.equal(read(`commands/Tessa/${textHash('no')}.wav`), 'the copied no');
-
-    // Commands-dev - other voices' phrases, spoken
-    assert.deepEqual(clips.filter(({set}) => set === 'commands-dev'), Object.entries(DEV_VOICES).flatMap(
-        ([name, voice]) => PHRASES.map((phrase) => command('commands-dev', name, voice, phrase))
-    ));
+    for (const [commandSet, voices] of [['commands', VOICES], ['commands-dev', DEV_VOICES]]) {
+        assert.deepEqual(clips.filter(({set}) => set === commandSet), Object.entries(voices).flatMap(
+            ([name, voice]) => PHRASES.map((phrase) => command(commandSet, name, voice, phrase))
+        ));
+    }
+    assert.equal(read(`commands/Karen/${textHash('a cat')}.wav`), 'Karen: a cat');
+    assert.equal(read(`commands/Tessa/${textHash('no')}.wav`), 'the no before');
     assert.equal(read(`commands-dev/Tara-English-India/${textHash('my dog')}.wav`), 'Tara (English (India)): my dog');
 
     // Human - converted
@@ -121,7 +114,7 @@ test('testset', async (context) => {
     // Made again, nothing is made
     const again = source();
     await main(args, again, site);
-    assert.equal(output[2], '1228 clips, 0 to make');
+    assert.equal(output[2], '1249 clips, 0 to make');
     assert.deepEqual(again.commands, []);
     assert.deepEqual(readClips(dir), clips);
 });
@@ -186,8 +179,8 @@ test('testset, the command line', async (context) => {
     });
     assert.deepEqual(result, {
         'status': 0,
-        'stdout': `1225 clips, 1225 to make\n${dir}/test/clips.jsonl: general 1200, commands 0, commands-dev 24, human 1\n`,
+        'stdout': `1249 clips, 1249 to make\n${dir}/test/clips.jsonl: general 1200, commands 24, commands-dev 24, human 1\n`,
         'stderr': ''
     });
-    assert.equal(readClips(dir).length, 1225);
+    assert.equal(readClips(dir).length, 1249);
 });
