@@ -31,9 +31,10 @@ when it happens).
   each module; its unit tests in `train/src/tests/`), run in `build/venv-train` (`make build/venv-train.build` - PyTorch
   and numpy); its data in `train/data/`
 - `build/` - gitignored: the environment and the outputs (`make clean` removes it)
-- `downloads/` - gitignored: the pinned books, LibriSpeech (its audio, and its language model text), the data
-  (`downloads/data/` - `DATA_DIR`), and the training's runs (`downloads/train/` - `TRAIN_DIR`) - hours of speech and of
-  training, so `make clean` keeps them (`make superclean` removes them)
+- `downloads/` - gitignored: the pinned books, LibriSpeech (its audio, and its language model text), and the data
+  (`downloads/data/` - `DATA_DIR`) - hours of speech, so `make clean` keeps them (`make superclean` removes them)
+- `runs/` - gitignored: the training's runs (`TRAIN_DIR`), and the scratch scripts and results that go with them - hours
+  of training that can't be made again bit for bit, so no make target removes them. Never put a checkpoint anywhere else
 
 ## javascript-build
 
@@ -68,8 +69,8 @@ optimization loop and then their simplification loop.
 
 ## The Pipeline
 
-`make corpus speech people testset` (the data), `make train` (`downloads/train/run` - log.jsonl, best.pt, and last.pt
-for `--resume`), `make quantize` (the 4-bit fine-tuning, `downloads/train/quantized`), `make export` and `make words`
+`make corpus speech people testset` (the data), `make train` (`runs/run` - log.jsonl, best.pt, and last.pt for
+`--resume`), `make quantize` (the 4-bit fine-tuning, `runs/quantized`), `make export` and `make words`
 (the package's model, `lib/models/`).
 
 ## Conventions

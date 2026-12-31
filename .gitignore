@@ -1,6 +1,7 @@
 /build/
 /downloads/
 /node_modules/
+/runs/
 /Makefile.base
 /jsdoc.json
 /package-lock.json

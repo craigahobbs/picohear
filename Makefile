@@ -38,7 +38,8 @@ clean:
 	$(MAKE) -C train clean
 
 
-# make superclean also removes the downloads (downloads/ - the pinned books, LibriSpeech, the data, and the training's runs)
+# make superclean also removes the downloads (downloads/ - the pinned books, LibriSpeech, and the data) - not the training's
+# runs (runs/)
 superclean:
 	rm -rf downloads
 	$(MAKE) -C train superclean
@@ -97,9 +98,9 @@ build/venv-train.build: train/requirements.txt
 	touch $@
 
 
-# The training - its runs (hours of training, and not the same bit for bit when made again) outside build/, as the data
-# is, so make clean keeps them (make superclean removes them)
-TRAIN_DIR ?= downloads/train
+# The training - its runs (hours of training, and not the same bit for bit when made again) are in runs/, which no target
+# removes: remove a run by hand
+TRAIN_DIR ?= runs
 TRAIN_ARGS ?= --epochs 20 --channels 384 --dilations 1,2,4,1,2,4,1,2,4,1,2
 BITS ?= 4
 TRAIN_PYTHON := env PYTHONPATH=$(CURDIR)/train/src build/venv-train/bin/python -B
