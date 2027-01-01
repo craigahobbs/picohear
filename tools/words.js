@@ -36,7 +36,7 @@ import process from 'node:process';
 const DISCOUNT = 0.75;
 
 // The everyday sentences' share of the model
-const SHARE = 0.3;
+const SHARE = 0.35;
 
 
 // Main - downloadText gets the language model text (its path)

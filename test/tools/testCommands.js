@@ -68,15 +68,15 @@ test('commands', async (context) => {
     await main([`${dir}/words.bin`, `${dir}/outputs`], site);
     assert.deepEqual(output, ['7 command cases: correct 71.4%, wrong 28.6%, missed 0.0%; 3 none cases: acted 33.3%']);
 
-    // The plain decoder - "dog" isn't a word, so it's heard as another - and the failures
+    // The plain decoder - "dog" isn't a word, so it's heard as others, no command - and the failures
     output.length = 0;
     await main([`${dir}/words.bin`, `${dir}/outputs`, '--phrase-weight=0', '--failures=9'], site);
     assert.deepEqual(output, [
-        '7 command cases: correct 57.1%, wrong 42.9%, missed 0.0%; 3 none cases: acted 33.3%',
+        '7 command cases: correct 57.1%, wrong 28.6%, missed 14.3%; 3 none cases: acted 33.3%',
         [
             '  wrong  "the letter a" (letter) heard "2" - count',
             '  wrong  "too" (count) heard "2" - count',
-            '  wrong  "dog" (dog) heard "a" - letter',
+            '  missed "dog" (dog) heard "a 2"',
             '  acted  "a a" (none) heard "a" - letter'
         ].join('\n')
     ]);

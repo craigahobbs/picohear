@@ -55,7 +55,8 @@ help:
 	@echo '  make people     people'"'"'s training speech: LibriSpeech train-clean-100 and dev-clean ($(DATA_DIR)/people/ - macOS)'
 	@echo '  make testset    the test sets: macOS voices and people (LibriSpeech), never trained on ($(DATA_DIR)/test/ - macOS)'
 	@echo '  make train      train the phone network ($(TRAIN_DIR)/run)'
-	@echo '  make quantize   fine-tune it with its weights quantized ($(TRAIN_DIR)/quantized - BITS, default 4)'
+	@echo '  make tune       fine-tune it, when the speech has changed ($(TRAIN_DIR)/everyday)'
+	@echo '  make quantize   fine-tune it with its weights quantized ($(TRAIN_DIR)/everyday-quantized - BITS, default 4)'
 	@echo '  make export     the quantized network, for the package (lib/models/networkModel.js - build/model/picohear.safetensors)'
 	@echo '  make words      the words and language model, for the package (lib/models/wordModel.js - build/model/words.bin)'
 
@@ -120,11 +121,18 @@ train: build/venv-train.build
 	$(TRAIN_PYTHON) -m picohear_train.train $(DATA_DIR)/speech/clips.jsonl $(DATA_DIR)/test/clips.jsonl $(TRAIN_DIR)/run \
 		--people $(DATA_DIR)/people/clips.jsonl $(TRAIN_ARGS)
 
+# (runs/run heard the speech before its everyday clips - runs/everyday is that network, tuned on all of it)
+.PHONY: tune
+tune: build/venv-train.build
+	$(TRAIN_PYTHON) -m picohear_train.train $(DATA_DIR)/speech/clips.jsonl $(DATA_DIR)/test/clips.jsonl $(TRAIN_DIR)/everyday \
+		--people $(DATA_DIR)/people/clips.jsonl --init $(TRAIN_DIR)/run/best.pt --epochs 10 --rate 0.002 --average 0.9995 \
+		$(SHORT_ARGS)
+
 .PHONY: quantize
 quantize: build/venv-train.build
-	$(TRAIN_PYTHON) -m picohear_train.train $(DATA_DIR)/speech/clips.jsonl $(DATA_DIR)/test/clips.jsonl $(TRAIN_DIR)/quantized \
-		--people $(DATA_DIR)/people/clips.jsonl --init $(TRAIN_DIR)/run/best.pt --bits $(BITS) --epochs 3 --rate 0.0005 \
-		$(SHORT_ARGS)
+	$(TRAIN_PYTHON) -m picohear_train.train $(DATA_DIR)/speech/clips.jsonl $(DATA_DIR)/test/clips.jsonl \
+		$(TRAIN_DIR)/everyday-quantized --people $(DATA_DIR)/people/clips.jsonl --init $(TRAIN_DIR)/everyday/best.pt \
+		--bits $(BITS) --epochs 3 --rate 0.0005 $(SHORT_ARGS)
 
 
 # The package's model: the exported network, and the words and language model - their files in build/model/, and the
@@ -132,7 +140,7 @@ quantize: build/venv-train.build
 .PHONY: export words
 export: build/venv-train.build | build/npm.build
 	mkdir -p build/model
-	$(TRAIN_PYTHON) -m picohear_train.export $(TRAIN_DIR)/quantized/best.pt build/model/picohear.safetensors --bits $(BITS)
+	$(TRAIN_PYTHON) -m picohear_train.export $(TRAIN_DIR)/everyday-quantized/best.pt build/model/picohear.safetensors --bits $(BITS)
 	$(NODE_SHELL) node tools/modelModule.js build/model/picohear.safetensors lib/models/networkModel.js networkModel \
 		"PicoHear's network (lib/model.js's Hearer) - its safetensors file (train/'s export, make export), as base64"
 
