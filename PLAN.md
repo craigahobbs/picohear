@@ -798,9 +798,10 @@ microphones (Common Voice, CC0 - nothing measures them today); and more than 2 M
 
 ## Now: Everyday Speech (Done)
 
-2027-01-01, on the branch general-speech, merged into main the same day - part of 1.2.0 (the user's decision: 1.2.0, prepared on
-main and not published, waited for it; its changelog section is made again). General speech was measured by books alone, and a person dictates messages. In order: a measure of it, today's words and language model,
-the decoder, and the network only if the hearing is what's left. The model stays about 2.2 MB.
+2027-01-01, on the branch general-speech, merged into main the same day - part of 1.2.0 (the user's decision: 1.2.0, prepared
+on main and not published, waited for it; its changelog section is made again). General speech was measured by books alone,
+and a person dictates messages. In order: a measure of it, today's words and language model, the decoder, and the network
+only if the hearing is what's left. The model stays about 2.2 MB.
 
 The measure: 408 everyday sentences (train/data/everyday.json - written by Claude, to measure and never to train), every
 other one everyday-dev's (which chooses) and the others everyday's (measured once), each set in natural voices of its own -
