@@ -18,7 +18,8 @@ when it happens).
   `make words`); the measuring tools take either.
 
 - `tools/` - Node tools that make the data, with PicoVox's front end and G2P (the labels' one definition):
-  `corpus.js` (the books' sentences and their phones), `speech.js` (the training speech - its voice sources in
+  `corpus.js` (the books' sentences and their phones), `everyday.js` (today's sentences - a local model's, through
+  Ollama, and people's, CC0), `speech.js` (the training speech - its voice sources in
   `voices/`: Phonon through Ollama, PicoVox, and Kokoro through ONNX Runtime), `people.js` (LibriSpeech - with
   `librispeech.js`), `testset.js` (the test sets), `words.js` (the word file - with `fillers.js`), `modelModule.js` (a
   model file as its module), and the measurements - `hear.js` (the package's outputs for a set - `--lead-in` for the
@@ -33,8 +34,9 @@ when it happens).
 - `build/` - gitignored: the environment and the outputs (`make clean` removes it)
 - `downloads/` - gitignored: the pinned books, LibriSpeech (its audio, and its language model text), and the data
   (`downloads/data/` - `DATA_DIR`) - hours of speech, so `make clean` keeps them (`make superclean` removes them)
-- `runs/` - gitignored: the training's runs (`TRAIN_DIR`), and the scratch scripts and results that go with them - hours
-  of training that can't be made again bit for bit, so no make target removes them. Never put a checkpoint anywhere else
+- `runs/` - gitignored: the training's runs (`TRAIN_DIR`), the everyday sentences (`runs/everyday-text/` -
+  `EVERYDAY_DIR`), and the scratch scripts and results that go with them - hours of work that can't be made again bit for
+  bit, so no make target removes them. Never put a checkpoint anywhere else
 
 ## javascript-build
 
@@ -69,7 +71,7 @@ optimization loop and then their simplification loop.
 
 ## The Pipeline
 
-`make corpus speech people testset` (the data), `make train` (`runs/run` - log.jsonl, best.pt, and last.pt for
+`make corpus everyday speech people testset` (the data - `everyday` takes hours, and resumes where it stopped), `make train` (`runs/run` - log.jsonl, best.pt, and last.pt for
 `--resume`), `make quantize` (the 4-bit fine-tuning, `runs/quantized`), `make export` and `make words`
 (the package's model, `lib/models/`).
 
@@ -81,6 +83,9 @@ optimization loop and then their simplification loop.
   generated (the voice sources, tools/voices/: Phonon and Kokoro - Apache 2.0 - and PicoVox); never macOS's voices
   (personal, non-commercial use), which only measure;
   measuring only on people and voices the training never hears - the test sets choose nothing (the best epoch and the
-  decoder's settings are chosen by people-dev, LibriSpeech's dev-clean)
+  decoder's settings are chosen by people-dev, LibriSpeech's dev-clean, and the text and its share by everyday-dev and
+  contributed-dev, too)
+- The word file's text: public-domain books, a local licensed model's sentences (never a cloud model's), and people's
+  (CC0); a test set's sentence is never in it (`tools/everyday.js` removes them)
 - Stop a process by its PID (never `pkill -f` with a pattern)
 - Never touch the user's other files or editor sessions

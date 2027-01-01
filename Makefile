@@ -39,7 +39,7 @@ clean:
 
 
 # make superclean also removes the downloads (downloads/ - the pinned books, LibriSpeech, and the data) - not the training's
-# runs (runs/)
+# runs and the everyday sentences (runs/)
 superclean:
 	rm -rf downloads
 	$(MAKE) -C train superclean
@@ -50,7 +50,7 @@ help:
 	@echo
 	@echo 'The data, the training, and the package'"'"'s model:'
 	@echo '  make corpus     the pinned books'"'"' sentences and their phones ($(DATA_DIR)/sentences.jsonl)'
-	@echo '  make everyday   today'"'"'s sentences, a local model'"'"'s (Ollama) and people'"'"'s ($(DATA_DIR)/everyday/sentences.jsonl)'
+	@echo '  make everyday   today'"'"'s sentences, a local model'"'"'s (Ollama) and people'"'"'s ($(EVERYDAY_DIR)/sentences.jsonl)'
 	@echo '  make speech     the generated training speech: Phonon (Ollama), PicoVox, and Kokoro ($(DATA_DIR)/speech/)'
 	@echo '  make people     people'"'"'s training speech: LibriSpeech train-clean-100 and dev-clean ($(DATA_DIR)/people/ - macOS)'
 	@echo '  make testset    the test sets: macOS voices and people (LibriSpeech), never trained on ($(DATA_DIR)/test/ - macOS)'
@@ -70,15 +70,17 @@ $(DATA_DIR)/sentences.jsonl: tools/corpus.js train/data/books.json | build/npm.b
 	mkdir -p $(DATA_DIR)
 	$(NODE_SHELL) node tools/corpus.js $@
 
-# (the everyday sentences aren't the same when made again - so they're made once, if there are none)
-everyday: $(DATA_DIR)/everyday/sentences.jsonl
-$(DATA_DIR)/everyday/sentences.jsonl: | build/npm.build
-	node tools/everyday.js $(DATA_DIR)/everyday
+# (the everyday sentences take hours, and aren't the same when made again - so they're made once, if there are none, and are
+# in runs/, which no target removes)
+EVERYDAY_DIR ?= runs/everyday-text
+everyday: $(EVERYDAY_DIR)/sentences.jsonl
+$(EVERYDAY_DIR)/sentences.jsonl: | build/npm.build
+	node tools/everyday.js $(EVERYDAY_DIR)
 
 # (everyday, speech, people, and testset use the system's Node - Ollama, and macOS's audio tools and (to measure) its voices)
 SPEECH_ARGS ?= --fragments=200 --fillers=60 --replies=72 --everyday=200
-speech: $(DATA_DIR)/sentences.jsonl $(DATA_DIR)/everyday/sentences.jsonl build/npm.build build/speech.build
-	node tools/speech.js $(DATA_DIR)/sentences.jsonl $(DATA_DIR)/speech $(DATA_DIR)/everyday/sentences.jsonl $(SPEECH_ARGS)
+speech: $(DATA_DIR)/sentences.jsonl $(EVERYDAY_DIR)/sentences.jsonl build/npm.build build/speech.build
+	node tools/speech.js $(DATA_DIR)/sentences.jsonl $(DATA_DIR)/speech $(EVERYDAY_DIR)/sentences.jsonl $(SPEECH_ARGS)
 
 # ONNX Runtime (MIT), for Kokoro's voices - only to make the speech, so not a development dependency
 build/speech.build:
@@ -135,10 +137,10 @@ export: build/venv-train.build | build/npm.build
 		"PicoHear's network (lib/model.js's Hearer) - its safetensors file (train/'s export, make export), as base64"
 
 words: lib/models/wordModel.js
-lib/models/wordModel.js: $(DATA_DIR)/sentences.jsonl $(DATA_DIR)/everyday/sentences.jsonl tools/words.js tools/fillers.js \
+lib/models/wordModel.js: $(DATA_DIR)/sentences.jsonl $(EVERYDAY_DIR)/sentences.jsonl tools/words.js tools/fillers.js \
 		tools/librispeech.js tools/modelModule.js lib/words.js lib/decoder.js | build/npm.build
 	mkdir -p build/model
 	$(NODE_SHELL) node tools/words.js $(DATA_DIR)/sentences.jsonl build/model/words.bin \
-		--everyday=$(DATA_DIR)/everyday/sentences.jsonl
+		--everyday=$(EVERYDAY_DIR)/sentences.jsonl
 	$(NODE_SHELL) node tools/modelModule.js build/model/words.bin $@ wordModel \
 		"PicoHear's words and language model (lib/words.js's parseWords) - its word file (tools/words.js, make words), as base64"
