@@ -57,8 +57,16 @@ export function run(command, args, timeout) {
 }
 
 
-// A download (<directory>/<name>) - fetched if missing, then checked by its SHA-256
-async function download(url, directory, name, sha256) {
+/**
+ * A download - fetched if missing, then checked by its SHA-256
+ *
+ * @param {string} url - Its URL
+ * @param {string} directory - The downloads' directory
+ * @param {string} name - Its file's name there
+ * @param {string} sha256 - Its SHA-256
+ * @returns {Promise<string>} Its path
+ */
+export async function download(url, directory, name, sha256) {
     const path = `${directory}/${name}`;
     mkdirSync(directory, {'recursive': true});
     if (!existsSync(path)) {

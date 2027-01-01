@@ -75,10 +75,10 @@ test('testset', async (context) => {
     // Tessa's "no" was said before
     mkdirSync(`${dir}/test/commands/Tessa`, {'recursive': true});
     writeFileSync(`${dir}/test/commands/Tessa/${textHash('no')}.wav`, 'the no before');
-    await main(args, source(), site, []);
+    await main(args, source(), site, {});
     assert.deepEqual(output, [
         '1249 clips, 1248 to make',
-        `${dir}/test/clips.jsonl: general 1200, commands 24, commands-dev 24, everyday 0, everyday-dev 0, human 1`
+        `${dir}/test/clips.jsonl: general 1200, commands 24, commands-dev 24, human 1`
     ]);
 
     // General - each voice says the next 150 held-out sentences, by their IDs
@@ -114,7 +114,7 @@ test('testset', async (context) => {
 
     // Made again, nothing is made
     const again = source();
-    await main(args, again, site, []);
+    await main(args, again, site, {});
     assert.equal(output[2], '1249 clips, 0 to make');
     assert.deepEqual(again.commands, []);
     assert.deepEqual(readClips(dir), clips);
@@ -141,10 +141,8 @@ test('testset, everyday', async (context) => {
         }
     });
     const engines = [engine('phonon'), engine('kokoro', (text) => ({'phones': `phonemes' ${text}`, 'speak': `/${text}/`}))];
-    await main(args, source(), site, ['Call me.', 'Where are you?', 'On my way.'], engines);
-    assert.equal(
-        output[1], `${dir}/test/clips.jsonl: general 0, commands 0, commands-dev 0, everyday 8, everyday-dev 8, human 1`
-    );
+    await main(args, source(), site, {'everyday': ['Call me.', 'Where are you?', 'On my way.'], 'contributed': ['It rained.']}, engines);
+    assert.equal(output[1], `${dir}/test/clips.jsonl: everyday-dev 8, everyday 8, contributed-dev 4, human 1`);
 
     // Every other sentence is everyday-dev's, each in its set's voices
     const clips = readClips(dir).filter(({set}) => set !== 'human');
@@ -162,7 +160,7 @@ test('testset, everyday', async (context) => {
 
     // The engines' models are the speech's
     assert.deepEqual(spoken.slice(0, 2), [['phonon', 'Bryony', 1, `${dir}/speech`], ['phonon', 'Teddy', 1, `${dir}/speech`]]);
-    assert.equal(spoken.length, 6);
+    assert.equal(spoken.length, 8);
 });
 
 
@@ -172,7 +170,7 @@ test('testset, few held-out sentences', async (context) => {
     const [args, site] = writeFiles(dir, {'commands': {}}, HELD_OUT.slice(0, 3));
     logged(context);
     const say = source();
-    await main(args, say, site, []);
+    await main(args, say, site, {});
     const clips = readClips(dir).filter(({set}) => set === 'general');
     assert.deepEqual(clips.map(({path}) => path).sort(), Object.keys(VOICES).flatMap(
         (name) => HELD_OUT.slice(0, 3).map(({id}) => `general/${name}/${id}.wav`)
@@ -188,7 +186,7 @@ test('testset, a voice that hangs', async (context) => {
 
     // The first two fail, and are said again
     const say = source(2);
-    await main(args, say, site, []);
+    await main(args, say, site, {});
     assert.equal(say.commands.length, 1202);
     const path = `${dir}/test/general/Samantha-English-US/0032aaaaaaaaaaaa.wav`;
     assert.deepEqual(say.commands[0], [
@@ -205,7 +203,7 @@ test('testset, a voice that fails', async (context) => {
     const dir = tempDir(context);
     const [args, site] = writeFiles(dir);
     logged(context);
-    await assert.rejects(main(args, source(Infinity), site, []), /^Error: say failed \(\d+\)$/);
+    await assert.rejects(main(args, source(Infinity), site, {}), /^Error: say failed \(\d+\)$/);
     assert.deepEqual(readdirSync(`${dir}/test/general/Samantha-English-US`), []);
 });
 
@@ -226,12 +224,12 @@ test('testset, the command line', async (context) => {
         './voices/kokoro.js': "export default {'engine': 'kokoro', 'speak': async () => {}};"
     });
 
-    // The everyday sentences are 408 - half of them by four voices, and half by eight
+    // The everyday sentences are 408, and the contributed ones 400 - half of each by four voices, and half by eight
     assert.deepEqual(result, {
         'status': 0,
-        'stdout': `3697 clips, 3697 to make\n${dir}/test/clips.jsonl: general 1200, commands 24, commands-dev 24, everyday 1632, ` +
-            'everyday-dev 816, human 1\n',
+        'stdout': `6097 clips, 6097 to make\n${dir}/test/clips.jsonl: general 1200, commands 24, commands-dev 24, everyday-dev 816, ` +
+            'everyday 1632, contributed-dev 800, contributed 1600, human 1\n',
         'stderr': ''
     });
-    assert.equal(readClips(dir).length, 3697);
+    assert.equal(readClips(dir).length, 6097);
 });

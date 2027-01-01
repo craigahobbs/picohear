@@ -12,6 +12,8 @@
 // - everyday, and everyday-dev: everyday sentences (train/data/everyday.json - messages, reminders, questions; a person's
 //   dictation, which the books aren't), every other one, each set spoken by its own natural voices: macOS's (not its
 //   robotic ones - Eddy, Flo, and their like), and the voices Phonon and Kokoro hold out of the training
+// - contributed, and contributed-dev: the same of sentences people wrote - Common Voice's volunteers' (CC0 -
+//   train/data/contributed.json), as a language model wrote everyday's
 // (macOS's voices only measure - their license is for personal, non-commercial use, so the training never hears one)
 // - human: people - LibriSpeech's test-clean, 40 people reading (CC BY 4.0, https://www.openslr.org/12), its FLAC
 //   converted by afconvert (macOS only)
@@ -37,11 +39,11 @@ const DEV_VOICES = [
     'Eddy (English (US))', 'Flo (English (UK))', 'Grandpa (English (US))', 'Rocko (English (UK))', 'Sandy (English (US))',
     'Shelley (English (UK))', 'Rishi (English (India))', 'Tara (English (India))'
 ];
-const EVERYDAY_VOICES = {
-    'everyday': {'say': VOICES.slice(0, 6), 'phonon': ['Teddy'], 'kokoro': ['bf_isabella']},
-    'everyday-dev': {'say': DEV_VOICES.slice(6), 'phonon': ['Bryony'], 'kokoro': ['am_michael']}
-};
-const EVERYDAY = JSON.parse(readFileSync(new URL('../train/data/everyday.json', import.meta.url), 'utf8'));
+const SENTENCES_VOICES = {'say': VOICES.slice(0, 6), 'phonon': ['Teddy'], 'kokoro': ['bf_isabella']};
+const SENTENCES_DEV_VOICES = {'say': DEV_VOICES.slice(6), 'phonon': ['Bryony'], 'kokoro': ['am_michael']};
+const SENTENCES = Object.fromEntries(['everyday', 'contributed'].map(
+    (name) => [name, JSON.parse(readFileSync(new URL(`../train/data/${name}.json`, import.meta.url), 'utf8'))]
+));
 const voiceName = (voice) => voice.replace(/[^A-Za-z]+/g, '-').replace(/-$/, '');
 
 
@@ -61,9 +63,9 @@ async function say(voice, text, path, run) {
 }
 
 
-// Main - source is tools/librispeech.js, site voice-commands' directory URL, everyday the everyday sentences, and engines
-// their voice sources (tools/voices/)
-export async function main([sentencesPath, outDir], source = librispeech, site = SITE, everyday = EVERYDAY, engines = [phonon, kokoro]) {
+// Main - source is tools/librispeech.js, site voice-commands' directory URL, written the everyday and contributed sentences,
+// and engines their voice sources (tools/voices/)
+export async function main([sentencesPath, outDir], source = librispeech, site = SITE, written = SENTENCES, engines = [phonon, kokoro]) {
     const clips = [];
 
     // General: 150 held-out sentences (as tools/speech.js holds them out - all of them, if there are fewer) of 4 to 16 words,
@@ -97,15 +99,15 @@ export async function main([sentencesPath, outDir], source = librispeech, site =
         }
     }
 
-    // Everyday and everyday-dev: every other everyday sentence, each set's voices
-    for (const [ix, sentence] of everyday.entries()) {
-        const set = ix % 2 === 0 ? 'everyday-dev' : 'everyday';
+    // Everyday, contributed, and their dev sets: every other sentence, each set's voices
+    for (const [name, ix, sentence] of Object.entries(written).flatMap(([set, list]) => list.map((text, index) => [set, index, text]))) {
+        const [set, voices] = ix % 2 === 0 ? [`${name}-dev`, SENTENCES_DEV_VOICES] : [name, SENTENCES_VOICES];
         const hash = createHash('sha256').update(sentence).digest('hex').slice(0, 16);
-        for (const voice of EVERYDAY_VOICES[set].say) {
+        for (const voice of voices.say) {
             clips.push({'path': `${set}/${voiceName(voice)}/${hash}.wav`, set, voice, 'speak': sentence, ...source.label(sentence)});
         }
         for (const engine of engines) {
-            for (const voice of EVERYDAY_VOICES[set][engine.engine]) {
+            for (const voice of voices[engine.engine]) {
                 const path = `${set}/${voice}/${hash}.wav`;
                 const {text, phones} = source.label(sentence);
                 const said = engine.pronounce?.(text) ?? {phones, 'speak': sentence};
@@ -142,10 +144,11 @@ export async function main([sentencesPath, outDir], source = librispeech, site =
     }));
     const lines = clips.map(({path, set, voice, text, phones}) => JSON.stringify({path, set, voice, text, phones}));
     writeFileSync(`${outDir}/clips.jsonl`, `${lines.join('\n')}\n`);
-    const count = (set) => clips.filter((clip) => clip.set === set).length;
-    console.log(`${outDir}/clips.jsonl: general ${count('general')}, commands ${count('commands')}, ` +
-        `commands-dev ${count('commands-dev')}, everyday ${count('everyday')}, everyday-dev ${count('everyday-dev')}, ` +
-        `human ${count('human')}`);
+    const counts = {};
+    for (const {set} of clips) {
+        counts[set] = (counts[set] ?? 0) + 1;
+    }
+    console.log(`${outDir}/clips.jsonl: ${Object.entries(counts).map(([set, count]) => `${set} ${count}`).join(', ')}`);
 }
 
 

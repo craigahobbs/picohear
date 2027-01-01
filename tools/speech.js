@@ -6,12 +6,13 @@
 // trained on them be MIT - not macOS's (personal, non-commercial use). A source's held-out voices are for validation on
 // voices the training never hears. Resumable: a clip already spoken is kept.
 //
-//     node tools/speech.js <sentences.jsonl> <out directory> [--<engine>=<clips a voice>] [--fragments=<clips a voice>]
-//         [--fillers=<clips a voice>] [--replies=<clips a voice>]
+//     node tools/speech.js <sentences.jsonl> <out directory> [<everyday sentences.jsonl>] [--<engine>=<clips a voice>]
+//         [--fragments=<clips a voice>] [--fillers=<clips a voice>] [--replies=<clips a voice>] [--everyday=<clips a voice>]
 //
 // Fragments are short utterances - one to four words of a training sentence, as a command is short. Fillers are the filler
 // sounds (tools/fillers.js - the books have few), half of them alone and half before a fragment. Replies are what people
-// say alone in conversation ("yes", "okay" - in the books, only within sentences).
+// say alone in conversation ("yes", "okay" - in the books, only within sentences). Everyday clips are everyday sentences
+// (tools/everyday.js), each clip a different one.
 //
 // A voice source is a module whose default export has:
 //   engine - its name (the clips' engine, and their directory)
@@ -62,16 +63,19 @@ function random(seed) {
 // Main - the clips spoken by the voice sources
 export async function main(args, sources = SOURCES) {
     const option = (name, fallback) => Number(args.find((arg) => arg.startsWith(`--${name}=`))?.split('=')[1] ?? fallback);
-    const [sentencesPath, outDir] = args.filter((arg) => !arg.startsWith('--'));
+    const [sentencesPath, outDir, everydayPath] = args.filter((arg) => !arg.startsWith('--'));
     const fragmentCount = option('fragments', 0);
     const fillerCount = option('fillers', 0);
     const replyCount = option('replies', 0);
+    const everydayCount = option('everyday', 0);
 
     // The sentences, in a fixed shuffled order (by id); 2% are held out (val) - a clip's sentence is its own
-    const sentences = readFileSync(sentencesPath, 'utf8').trim().split('\n').map((line) => JSON.parse(line)).
+    const readSentences = (path) => readFileSync(path, 'utf8').trim().split('\n').map((line) => JSON.parse(line)).
         sort((first, second) => (first.id < second.id ? -1 : 1));
-    const heldOut = sentences.filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 === 0);
-    const training = sentences.filter((sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 !== 0);
+    const isHeldOut = (sentence) => parseInt(sentence.id.slice(0, 4), 16) % 50 === 0;
+    const sentences = readSentences(sentencesPath);
+    const heldOut = sentences.filter(isHeldOut);
+    const training = sentences.filter((sentence) => !isHeldOut(sentence));
     let trainNext = 0;
     let valNext = 0;
     const clips = [];
@@ -98,7 +102,8 @@ export async function main(args, sources = SOURCES) {
         }
     }
 
-    // The short clips, by each voice that isn't held out - the next training sentence's fragments, the fillers, and the replies
+    // The short clips, by each voice that isn't held out - the next training sentence's fragments, the fillers, the replies, and
+    // the everyday sentences
     const contentId = (content) => createHash('sha256').update(content).digest('hex').slice(0, 16);
     const nextFragment = () => {
         const sentence = training[trainNext++ % training.length];
@@ -134,6 +139,11 @@ export async function main(args, sources = SOURCES) {
     addShortClips(fragmentCount, 'f-', nextFragment, (_ix, text) => text);
     addShortClips(fillerCount, 'h-', nextFiller, (ix, text) => `${ix} ${text}`);
     addShortClips(replyCount, 'r-', (ix) => replies[ix % replies.length], (ix, text) => `${ix} ${text}`);
+    if (everydayCount > 0) {
+        const everyday = readSentences(everydayPath).filter((sentence) => !isHeldOut(sentence));
+        let everydayNext = 0;
+        addShortClips(everydayCount, 'e-', () => everyday[everydayNext++ % everyday.length], (_ix, text) => text);
+    }
 
     for (const clip of clips) {
         clip.file = `${outDir}/${clip.path}`;

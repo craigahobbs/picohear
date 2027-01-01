@@ -8,18 +8,28 @@
 //     node tools/everyday.js <out directory>
 //
 // Each topic's sentences of each kind are a request, and its answer a file (<out directory>/<topic>-<kind>.txt - one
-// that's there isn't asked for again). Their sentences, as tools/corpus.js's - 3 to 24 words, each once, and none of the
-// test sets' (train/data/everyday.json) - are <out directory>/sentences.jsonl: {"id", "text", "phones"}.
+// that's there isn't asked for again).
+//
+// And sentences people wrote, all CC0: Tatoeba's (train/data/tatoeba.txt - its English sentences of 2026-12-26, but those
+// of its stock names, "Tom" and the like; here, as its export is replaced each week), and those Common Voice's volunteers
+// contributed (downloaded).
+//
+// All of them, as tools/corpus.js's sentences - 3 to 24 words, each once, and none of the test sets' (train/data/'s
+// everyday.json and contributed.json) - are <out directory>/sentences.jsonl: {"id", "text", "phones"}.
 
+import {download, label} from './librispeech.js';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {label} from './librispeech.js';
 import process from 'node:process';
 
 
 const OLLAMA = 'http://localhost:11434';
 const MODEL = 'qwen4:35b-a3b';
 const DIGEST = 'a6ea9e374c39';
+
+// Common Voice's contributed sentences (CC0), at a commit
+const COMMON_VOICE = 'https://raw.githubusercontent.com/common-voice/common-voice/39ccc5564495b94f09a07d10404e24580b50b0f6/server/data/en';
+const COMMON_VOICE_SHA256 = '31ac8e200449ebd7aee4a8c6bd16d4dafd076cf11f7c3efe1035f0283712d136';
 
 // The requests at a time - more are no faster - and between unloading the model: its memory grows, about 1 GB each 6 requests
 const JOBS = 4;
@@ -78,8 +88,20 @@ async function ask(request) {
 }
 
 
-// Main - a test gives its own topics and kinds
-export async function main([outDir], topics = TOPICS, kinds = KINDS) {
+// A file of train/data/ - its text
+const trainData = (name) => readFileSync(new URL(`../train/data/${name}`, import.meta.url), 'utf8');
+
+
+// The sentences people wrote - Tatoeba's and Common Voice's, a line each
+async function peoples() {
+    const directory = new URL('../downloads/common-voice', import.meta.url).pathname;
+    const name = 'sentence-collector.txt';
+    return trainData('tatoeba.txt') + readFileSync(await download(`${COMMON_VOICE}/${name}`, directory, name, COMMON_VOICE_SHA256), 'utf8');
+}
+
+
+// Main - a test gives its own topics and kinds, and people's sentences
+export async function main([outDir], topics = TOPICS, kinds = KINDS, peoplesText = peoples) {
     mkdirSync(outDir, {'recursive': true});
     const requests = kinds.flatMap((kind, kindIndex) => topics.map((topic, topicIndex) => ({
         'file': `${outDir}/${topicIndex}-${kindIndex}.txt`,
@@ -118,19 +140,18 @@ export async function main([outDir], topics = TOPICS, kinds = KINDS) {
 
     // The sentences
     const letters = (line) => line.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const tests = new Set(JSON.parse(readFileSync(new URL('../train/data/everyday.json', import.meta.url), 'utf8')).map(letters));
+    const tests = new Set(['everyday.json', 'contributed.json'].flatMap((name) => JSON.parse(trainData(name))).map(letters));
     const seen = new Set();
     const lines = [];
     let words = 0;
-    for (const {file} of requests) {
-        for (const line of readFileSync(file, 'utf8').split('\n').filter((text) => text.trim() !== '' && !tests.has(letters(text)))) {
-            const {text, phones} = label(line);
-            const count = text.split(' ').length;
-            if (count >= 3 && count <= 24 && /^[a-z' ]+$/.test(text) && !seen.has(text)) {
-                seen.add(text);
-                lines.push(JSON.stringify({'id': createHash('sha256').update(text).digest('hex').slice(0, 16), text, phones}));
-                words += count;
-            }
+    const written = [...requests.map(({file}) => readFileSync(file, 'utf8')), await peoplesText()].join('\n').replaceAll('’', "'");
+    for (const line of written.split('\n').filter((sentence) => sentence.trim() !== '' && !tests.has(letters(sentence)))) {
+        const {text, phones} = label(line);
+        const count = text.split(' ').length;
+        if (count >= 3 && count <= 24 && /^[a-z' ]+$/.test(text) && !seen.has(text)) {
+            seen.add(text);
+            lines.push(JSON.stringify({'id': createHash('sha256').update(text).digest('hex').slice(0, 16), text, phones}));
+            words += count;
         }
     }
     writeFileSync(`${outDir}/sentences.jsonl`, `${lines.join('\n')}\n`);

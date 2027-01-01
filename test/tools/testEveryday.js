@@ -30,7 +30,10 @@ test('everyday', async (context) => {
             message('')
         ]
     });
-    await main([`${dir}/out`], ['phones'], ['messages', 'questions']);
+    const peoples = () => Promise.resolve(
+        'Do you like jazz?\nIt’s closed for renovations.\nsend it now\nThere is nothing wrong with it.\n'
+    );
+    await main([`${dir}/out`], ['phones'], ['messages', 'questions'], peoples);
 
     // Each topic's sentences of each kind are asked for, each with its own seed - and the model is unloaded
     assert.deepEqual(requests.map(([url]) => url), [TAGS, CHAT, CHAT, CHAT]);
@@ -39,18 +42,20 @@ test('everyday', async (context) => {
     assert.deepEqual(bodies.map(({model, options: {seed}}) => [model, seed]), [['qwen4:35b-a3b', 0], ['qwen4:35b-a3b', 1]]);
     assert.match(bodies[1].messages[0].content, /in American English - questions\. The topic is phones\./);
 
-    // The sentences as they're said - not one that's too short or too long, one again, or one of the test sets'
-    assert.deepEqual(readTexts(dir), ['can you email me the two photos', 'send it now', 'where are you']);
+    // The sentences as they're said, and people's - not one that's too short or too long, one again, or one of the test sets'
+    assert.deepEqual(readTexts(dir), [
+        'can you email me the two photos', 'send it now', 'where are you', 'do you like jazz', "it's closed for renovations"
+    ]);
     const [first] = readFileSync(`${dir}/out/sentences.jsonl`, 'utf8').split('\n');
     assert.deepEqual(JSON.parse(first), {
         'id': textHash('can you email me the two photos'), 'text': 'can you email me the two photos',
         'phones': 'K AE N | Y UW | IY M EY L | M IY | DH AH | T UW | F OW T OW Z'
     });
-    assert.deepEqual(output, ['2 requests, 2 to make', `${dir}/out/sentences.jsonl: 3 sentences, 13 words`]);
+    assert.deepEqual(output, ['2 requests, 2 to make', `${dir}/out/sentences.jsonl: 5 sentences, 21 words`]);
 
     // Made again, nothing is asked for
     output.length = 0;
-    await main([`${dir}/out`], ['phones'], ['messages', 'questions']);
+    await main([`${dir}/out`], ['phones'], ['messages', 'questions'], peoples);
     assert.equal(requests.length, 4);
     assert.equal(output[0], '2 requests, 0 to make');
 });
@@ -79,7 +84,20 @@ test('everyday, the command line', async (context) => {
             writeFileSync(`${dir}/${topic}-${kind}.txt`, 'Where are you?\n');
         }
     }
-    const {status, stdout, stderr} = await runTool('everyday.js', [dir]);
+    writeFileSync(`${dir}/collected.txt`, 'The server is written in TypeScript.\n');
+    const {status, stdout, stderr} = await runTool('everyday.js', [dir], {'./librispeech.js': `
+        export const label = (text) => ({'text': text.toLowerCase().replace(/[^a-z' ]/g, ''), 'phones': ''});
+        export const download = async (url, directory, name) => {
+            console.log(new URL(url).host, name);
+            return '${dir}/collected.txt';
+        };
+    `});
     assert.deepEqual([status, stderr], [0, '']);
-    assert.match(stdout, /^1752 requests, 0 to make\n.*\/sentences\.jsonl: 1 sentences, 3 words\n$/);
+    assert.match(stdout, /^1752 requests, 0 to make\nraw\.githubusercontent\.com sentence-collector\.txt\n/);
+
+    // The answers' one, Tatoeba's, and Common Voice's
+    const sentences = readFileSync(`${dir}/sentences.jsonl`, 'utf8').trimEnd().split('\n').map((line) => JSON.parse(line).text);
+    assert.equal(sentences[0], 'where are you');
+    assert.ok(sentences.length > 30000);
+    assert.equal(sentences.at(-1), 'the server is written in typescript');
 });
