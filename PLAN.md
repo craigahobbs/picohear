@@ -844,7 +844,24 @@ used in place of the fillers' own. A filler now has its own whatever the text's 
 
 The books' loss is won back by the language model's weight - a better model deserves more of it: at 0.85 (with both, and a
 share of 0.15), everyday-dev 14.9%, Tatoeba's 14.8%, people-dev 12.9%, and commands-dev 93.0% found, 0.6% wrong, 3 acted.
-At 0.95 every word error falls again, but 5 or 6 are acted on. A beam of 128 is worth 0.1 to 0.2 points (its time not measured).
+At 0.95 every word error falls again, but 5 or 6 are acted on (at 0.9, 4). A beam of 128 is worth 0.1 to 0.2 points (its time not measured).
+
+Common Voice's collected sentences (CC0, 502,000 words) with those help a little more, and keep the books at 13.0% at a
+share of 0.3: everyday-dev 13.7%, Tatoeba's 14.6%, and commands-dev 93.0% found, 3 acted. So the everyday text is three
+sources: the local model's, Tatoeba's (train/data/tatoeba.txt - its export is replaced weekly, so the text is here), and
+Common Voice's (downloaded at a commit). Common Voice's other files make two new sets, contributed-dev and contributed
+(train/data/contributed.json, 200 sentences each - a measure no language model wrote): 1.2.0 is 25.4% on contributed-dev,
+and this 20.8%. The local model's text is still helping at 482,000 words (a quarter, a half, and all of it: everyday-dev
+14.7%, 14.0%, 13.2%), so all of it is being written.
+
+The word file's size is spent as well as it can be: at 30,000 words and 140,000 pairs the books are 13.6%, and at 50,000
+and 100,000 the file is 1.13 MB for the same errors. It stays 40,000 and 120,000.
+
+The hearing, by voice: on books and then on everyday sentences, am_michael's phone error is 3.4% and 5.3%, and Bryony's
+10.0% and 13.7% (both held out of the training) - so everyday wording is heard about one and a half times as badly, which
+everyday clips in the training speech might mend (make speech's --everyday; a fine-tuning from runs/run first, not a new
+run). The Indian English voices are 15.5% and 21.0% - an accent the training lacks, which needs people's speech in more
+accents (another version's).
 
 The local model's memory grew past 100 GB (it keeps every request's state): its requests have a small context now, and it
 is unloaded every 200.
