@@ -75,16 +75,28 @@ const KINDS = [
 ];
 
 
-// Ask the language model - its answer, streamed (a slow one would time out before its first byte)
+// Ask the language model - its answer, streamed (a slow one would time out before its first byte). An error (an answer's last
+// line, if the model stops in it) is asked again, 4 tries.
 async function ask(request) {
-    const response = await fetch(`${OLLAMA}/api/chat`, {
-        'method': 'POST',
-        'body': JSON.stringify({'model': MODEL, ...request})
-    });
-    if (!response.ok) {
-        throw new Error(`Everyday sentences: HTTP ${response.status} ${await response.text()}`);
+    for (let attempt = 1; ; attempt += 1) {
+        const response = await fetch(`${OLLAMA}/api/chat`, {
+            'method': 'POST',
+            'body': JSON.stringify({'model': MODEL, ...request})
+        });
+        const body = await response.text();
+        const lines = response.ok ?
+            body.trim().split('\n').map((line) => JSON.parse(line)) : [{'error': `HTTP ${response.status} ${body}`}];
+        const {error} = lines.at(-1);
+        if (error === undefined) {
+            return lines.map(({message}) => message.content).join('');
+        }
+        if (attempt === 4) {
+            throw new Error(`Everyday sentences: ${error}`);
+        }
+        await new Promise((resolve) => {
+            setTimeout(resolve, 5000 * attempt);
+        });
     }
-    return (await response.text()).trim().split('\n').map((line) => JSON.parse(line).message.content).join('');
 }
 
 

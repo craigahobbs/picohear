@@ -2,7 +2,7 @@
 // https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
 import {existsSync, readFileSync, writeFileSync} from 'node:fs';
-import {logged, network, runTool, tempDir, textHash} from '../helpers.js';
+import {instantTimers, logged, network, runTool, tempDir, textHash} from '../helpers.js';
 import {strict as assert} from 'node:assert';
 import {main} from '../../tools/everyday.js';
 import test from 'node:test';
@@ -64,7 +64,8 @@ test('everyday', async (context) => {
 test('everyday, errors', async (context) => {
     const dir = tempDir(context);
     logged(context);
-    network(context, {[TAGS]: ['{"models": []}', tags('123456789abcdef'), PINNED], [CHAT]: [500]});
+    network(context, {[TAGS]: ['{"models": []}', tags('123456789abcdef'), PINNED], [CHAT]: [500, 500, 500, 500]});
+    const delays = instantTimers(context);
     for (const error of [
         "Everyday sentences: Ollama's qwen4:35b-a3b is not installed, not the pinned a6ea9e374c39",
         "Everyday sentences: Ollama's qwen4:35b-a3b is 123456789abc, not the pinned a6ea9e374c39",
@@ -73,6 +74,22 @@ test('everyday, errors', async (context) => {
         await assert.rejects(main([`${dir}/out`], ['phones'], ['messages']), new Error(error));
     }
     assert.ok(!existsSync(`${dir}/out/0-0.txt`));
+    assert.deepEqual(delays, [5000, 10000, 15000]);
+});
+
+
+test('everyday, an answer that stops', async (context) => {
+    const dir = tempDir(context);
+    logged(context);
+    instantTimers(context);
+    network(context, {
+        [TAGS]: [PINNED],
+        [CHAT]: [`${message('Where ar')}{"error": "the model stopped"}\n`, answer('Send it now.'), message('')]
+    });
+    await main([`${dir}/out`], ['phones'], ['messages'], () => Promise.resolve(''));
+
+    // It's asked again - none of the first answer is kept
+    assert.equal(readFileSync(`${dir}/out/0-0.txt`, 'utf8'), 'Send it now.');
 });
 
 
