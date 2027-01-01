@@ -12,7 +12,8 @@ const TAGS = 'http://localhost:11434/api/tags';
 const CHAT = 'http://localhost:11434/api/chat';
 const tags = (digest) => JSON.stringify({'models': [{'name': 'other', 'digest': '1'}, {'name': 'qwen4:35b-a3b', digest}]});
 const PINNED = tags('a6ea9e374c39abcd');
-const answer = (...lines) => JSON.stringify({'message': {'content': lines.join('\n')}});
+const message = (content) => `${JSON.stringify({'message': {content}})}\n`;
+const answer = (...lines) => lines.map((line, ix) => message(ix === 0 ? line : `\n${line}`)).join('');
 
 // The sentences' file's texts
 const readTexts = (dir) => readFileSync(`${dir}/out/sentences.jsonl`, 'utf8').trimEnd().split('\n').map((line) => JSON.parse(line).text);
@@ -26,7 +27,7 @@ test('everyday', async (context) => {
         [CHAT]: [
             answer('Can you email me the 2 photos?', '', '  Send it now.  ', 'Too short.'),
             answer('send it now', `Too long${' again'.repeat(23)}.`, 'I left my charger at your place.', 'Where are you?'),
-            '{}'
+            message('')
         ]
     });
     await main([`${dir}/out`], ['phones'], ['messages', 'questions']);
@@ -34,7 +35,7 @@ test('everyday', async (context) => {
     // Each topic's sentences of each kind are asked for, each with its own seed - and the model is unloaded
     assert.deepEqual(requests.map(([url]) => url), [TAGS, CHAT, CHAT, CHAT]);
     const bodies = requests.slice(1).map(([, {body}]) => JSON.parse(body));
-    assert.deepEqual(bodies.pop(), {'model': 'qwen4:35b-a3b', 'stream': false, 'messages': [], 'keep_alive': 0});
+    assert.deepEqual(bodies.pop(), {'model': 'qwen4:35b-a3b', 'messages': [], 'keep_alive': 0});
     assert.deepEqual(bodies.map(({model, options: {seed}}) => [model, seed]), [['qwen4:35b-a3b', 0], ['qwen4:35b-a3b', 1]]);
     assert.match(bodies[1].messages[0].content, /in American English - questions\. The topic is phones\./);
 
@@ -59,12 +60,12 @@ test('everyday, errors', async (context) => {
     const dir = tempDir(context);
     logged(context);
     network(context, {[TAGS]: ['{"models": []}', tags('123456789abcdef'), PINNED], [CHAT]: [500]});
-    for (const message of [
+    for (const error of [
         "Everyday sentences: Ollama's qwen4:35b-a3b is not installed, not the pinned a6ea9e374c39",
         "Everyday sentences: Ollama's qwen4:35b-a3b is 123456789abc, not the pinned a6ea9e374c39",
         'Everyday sentences: HTTP 500 the error'
     ]) {
-        await assert.rejects(main([`${dir}/out`], ['phones'], ['messages']), new Error(message));
+        await assert.rejects(main([`${dir}/out`], ['phones'], ['messages']), new Error(error));
     }
     assert.ok(!existsSync(`${dir}/out/0-0.txt`));
 });

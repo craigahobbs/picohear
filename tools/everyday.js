@@ -65,34 +65,23 @@ const KINDS = [
 ];
 
 
-// Ask the language model - its response
+// Ask the language model - its answer, streamed (a slow one would time out before its first byte)
 async function ask(request) {
     const response = await fetch(`${OLLAMA}/api/chat`, {
         'method': 'POST',
-        'body': JSON.stringify({'model': MODEL, 'stream': false, ...request})
+        'body': JSON.stringify({'model': MODEL, ...request})
     });
     if (!response.ok) {
         throw new Error(`Everyday sentences: HTTP ${response.status} ${await response.text()}`);
     }
-    return response.json();
-}
-
-
-// The language model's sentences for a request - its text
-async function write(prompt, seed) {
-    const {message} = await ask({
-        'think': false,
-        'options': {'temperature': 1, seed, 'num_ctx': 8192, 'num_predict': 2000},
-        'messages': [{'role': 'user', 'content': prompt}]
-    });
-    return message.content;
+    return (await response.text()).trim().split('\n').map((line) => JSON.parse(line).message.content).join('');
 }
 
 
 // Main - a test gives its own topics and kinds
 export async function main([outDir], topics = TOPICS, kinds = KINDS) {
     mkdirSync(outDir, {'recursive': true});
-    const requests = topics.flatMap((topic, topicIndex) => kinds.map((kind, kindIndex) => ({
+    const requests = kinds.flatMap((kind, kindIndex) => topics.map((topic, topicIndex) => ({
         'file': `${outDir}/${topicIndex}-${kindIndex}.txt`,
         'seed': topicIndex * kinds.length + kindIndex,
         'prompt': `Write 60 different sentences people might say out loud today, in American English - ${kind}. The topic is ${topic}. ` +
@@ -117,7 +106,11 @@ export async function main([outDir], topics = TOPICS, kinds = KINDS) {
         await Promise.all(Array.from({'length': JOBS}, async () => {
             while (batch.length > 0) {
                 const {file, seed, prompt} = batch.shift();
-                writeFileSync(file, await write(prompt, seed));
+                writeFileSync(file, await ask({
+                    'think': false,
+                    'options': {'temperature': 1, seed, 'num_ctx': 8192, 'num_predict': 2000},
+                    'messages': [{'role': 'user', 'content': prompt}]
+                }));
             }
         }));
         await ask({'messages': [], 'keep_alive': 0});
