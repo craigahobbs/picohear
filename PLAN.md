@@ -750,6 +750,20 @@ wrong, 1.2% acted, 81.7% without the lead-in):
 It is kept: better at all the package is for - and worse without the sound before the speech, which a voice detector's
 utterance has and another's audio may not.
 
+Mended the same day: the network needs only a moment of quiet before the speech, so the package hears 0.1 s of silence
+before every utterance (lib/features.js's SILENCE - tools/hear.js, too). On commands-dev, found (none acted), and
+people-dev's word error:
+
+| Silence added | Speech at the first sample | With the lead-in | People-dev |
+| --- | --- | --- | --- |
+| None | 70.7% (3 of 512) | 91.8% (3) | 13.0% |
+| 0.1 s | 91.8% (3) | 91.9% (3) | 13.0% |
+| 0.2 s | 91.3% (3) | 91.6% (4) | 12.9% |
+| 0.3 s | 91.2% (3) | 91.8% (4) | 12.9% |
+
+(1.1.1 finds 80.0% at the first sample.) Only the sound before matters - 0.5 s after it alone finds 71.8%. In silence,
+noise, or a click the new network hears nothing, with it or without; 1.1.1 hears "it" in noise.
+
 When one passes (people-dev's word error under 15.9%, commands-dev at least 88.6% found, at most 3 none acted): the test
 sets once, make export and words, the decoder's sweep, the sites' validation, the docs, and 1.2.0.
 

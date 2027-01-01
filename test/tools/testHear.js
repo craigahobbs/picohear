@@ -1,12 +1,12 @@
 // Licensed under the MIT License
 // https://github.com/craigahobbs/picohear/blob/main/LICENSE
 
+import {SILENCE, logMel} from '../../lib/features.js';
 import {logged, runTool, tempDir, toneNetwork, tones} from '../helpers.js';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {readWav, wavBytes} from '../../tools/wav.js';
 import {Hearer} from '../../lib/model.js';
 import {strict as assert} from 'node:assert';
-import {logMel} from '../../lib/features.js';
 import {main} from '../../tools/hear.js';
 import test from 'node:test';
 
@@ -48,7 +48,7 @@ function readOutputs(dir) {
 
 // The log-probabilities of audio, by the package
 function hear(audio) {
-    const {frames, count} = logMel(audio);
+    const {frames, count} = logMel(audio, SILENCE);
     return [...new Hearer(toneNetwork()).logProbs(frames, count)];
 }
 
@@ -83,19 +83,20 @@ test('hear, with the lead-in', async (context) => {
     await main([...writeFiles(dir, 'other'), '--lead-in']);
     const [{logProbs}] = readOutputs(dir);
 
-    // 0.1 s of speech, 0.3 s before and 0.5 s after: 14400 samples are 87 frames, so 44 outputs
-    assert.equal(logProbs.length, 44 * 40);
+    // 0.1 s of speech, 0.3 s before and 0.5 s after, and the package's 0.1 s of silence: 16000 samples are 97 frames, so 49
+    // outputs
+    assert.equal(logProbs.length, 49 * 40);
 
-    // The tone (AA, class 1) is heard at the speech alone - 0.3 s to 0.4 s, the 15th output to the 20th (a window is 32 ms)
-    const tone = Array.from({'length': 44}, (_unused, ix) => {
+    // The tone (AA, class 1) is heard at the speech alone - 0.4 s to 0.5 s, the 20th output to the 25th (a window is 32 ms)
+    const tone = Array.from({'length': 49}, (_unused, ix) => {
         const output = logProbs.slice(ix * 40, (ix + 1) * 40);
         return output.indexOf(Math.max(...output)) === 1;
     });
-    assert.ok(tone.slice(15, 19).every(Boolean));
-    assert.ok(![...tone.slice(0, 13), ...tone.slice(21)].some(Boolean));
+    assert.ok(tone.slice(20, 24).every(Boolean));
+    assert.ok(![...tone.slice(0, 18), ...tone.slice(26)].some(Boolean));
 
     // The noise is quiet, but isn't silence - silence's frames are the same, so its outputs are
-    const outputs = Array.from({'length': 13}, (_unused, ix) => logProbs.slice(ix * 40, (ix + 1) * 40).join());
+    const outputs = Array.from({'length': 11}, (_unused, ix) => logProbs.slice((ix + 7) * 40, (ix + 8) * 40).join());
     assert.ok(new Set(outputs).size > 1);
 });
 
@@ -110,6 +111,6 @@ test('hear, an error', async (context) => {
 test('hear, the command line', async (context) => {
     const dir = tempDir(context);
     const result = await runTool('hear.js', writeFiles(dir, 'other'));
-    assert.deepEqual(result, {'status': 0, 'stdout': `${dir}/out: 1 clips, 4 frames\n`, 'stderr': ''});
+    assert.deepEqual(result, {'status': 0, 'stdout': `${dir}/out: 1 clips, 9 frames\n`, 'stderr': ''});
     assert.deepEqual(readOutputs(dir), expected(dir, [CLIPS[1]]));
 });

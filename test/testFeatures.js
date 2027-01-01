@@ -21,6 +21,14 @@ test('logMel, the frame count - a frame for each 512-sample window every 160 sam
 });
 
 
+test('logMel, silence before the audio', () => {
+    // As if the audio began with it
+    const after = new Float32Array(4000);
+    after.set(tone(1000, 3200), 800);
+    assert.deepEqual(logMel(tone(1000, 3200), 800), logMel(after));
+});
+
+
 test('logMel, silence - each band at its mean', () => {
     const {frames} = logMel(new Float32Array(4000));
     assert.ok(frames.every((value) => value === 0));

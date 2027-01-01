@@ -9,11 +9,10 @@
 //         [--lead-in] [--jobs=<count>] [--limit=<clips>]
 //
 // With --lead-in, each clip is heard end to end, as a page hears it: quiet noise around the speech, 0.3 s before (the
-// voice detector's lead-in) and 0.5 s after (its end-of-speech wait) - as voice-commands' validator hears. A clip that
-// starts speaking at its first sample (macOS's say) loses its first phone without it, so the commands are measured with
-// it (tools/commands.js).
+// voice detector's lead-in) and 0.5 s after (its end-of-speech wait) - as voice-commands' validator hears, so the
+// commands are measured with it (tools/commands.js).
 
-import {SAMPLE_RATE, logMel} from '../lib/features.js';
+import {SAMPLE_RATE, SILENCE, logMel} from '../lib/features.js';
 import {Worker, isMainThread, parentPort, workerData} from 'node:worker_threads';
 import {dirname, join} from 'node:path';
 import {readFileSync, writeFileSync} from 'node:fs';
@@ -75,7 +74,7 @@ if (!isMainThread) {
     const {modelPath, paths, leadIn} = workerData;
     const hearer = new Hearer(await modelFile(modelPath));
     parentPort.postMessage(paths.map((path) => {
-        const {frames, count} = logMel(clipAudio(path, leadIn));
+        const {frames, count} = logMel(clipAudio(path, leadIn), SILENCE);
         return hearer.logProbs(frames, count);
     }));
 } else if (import.meta.main) {

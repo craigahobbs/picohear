@@ -40,6 +40,14 @@ test('PicoHear.transcribe', async () => {
 });
 
 
+test('PicoHear.transcribe - speech that starts at the first sample', async () => {
+    // Without the silence before it (SILENCE), "check" is heard "at"
+    hear.expect([]);
+    const audio = await speech('Check my balance.');
+    assert.equal(hear.transcribe(audio.slice(audio.findIndex((sample) => Math.abs(sample) > 0.02))), 'check my balance');
+});
+
+
 test('PicoHear.transcribe - the same audio, changed, is heard again', async () => {
     const audio = await speech('Go back to the start.');
     assert.equal(hear.transcribe(audio), 'go back to the start');

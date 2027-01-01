@@ -20,10 +20,10 @@
 // backoff renormalized: the probability left over by the kept pairs, over the continuation probability of the words not
 // kept. The word file is lib/words.js's.
 
+import {FILLERS, FILLER_PHONES} from './fillers.js';
 import {addWords, encodeWords} from '../lib/words.js';
 import {createReadStream, readFileSync, writeFileSync} from 'node:fs';
 import {label, lmText} from './librispeech.js';
-import {FILLERS, FILLER_PHONES} from './fillers.js';
 import {createGunzip} from 'node:zlib';
 import {createInterface} from 'node:readline';
 import process from 'node:process';
