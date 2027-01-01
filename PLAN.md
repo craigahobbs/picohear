@@ -680,7 +680,7 @@ network tuned at 4 bits for 3 epochs with the replies, its depthwise kernels flo
 weights averaged, kernels.sh kernels-average --average 0.9995 (downloads/train/full2/quantized-kernels,
 quantized-kernels-average). The same commands resume them, and measure.
 
-Parked since 2026-12-24 on the branch network-block, not main: the network's new block and the training's short averages
+(Merged 2026-12-31.) Parked since 2026-12-24 on the branch network-block, not main: the network's new block and the training's short averages
 (lib/model.js, train/, tools/speech.js, the Makefile, and their tests) - the training's gate passes, but the package's
 doesn't until lib/models/ has a network with the new block, so the branch merges with the network that passes. Check it
 out before resuming: the tunings have their own copy of the training's code, but measuring them reads the branch's
@@ -768,8 +768,28 @@ The test sets again, as the package ships (with the silence; chosen on commands-
 test-commands 94.8% found, 0.4% wrong, 2 of 512 none acted ("can you hear me" and "how much money do you have"), and
 93.6% found without the lead-in (1.1.1 85.8%). Better than 1.1.1 on all of them.
 
-When one passes (people-dev's word error under 15.9%, commands-dev at least 88.6% found, at most 3 none acted): the test
-sets once, make export and words, the decoder's sweep, the sites' validation, the docs, and 1.2.0.
+The sites' dev cases (voice-commands' validator, its 8 quick voices, in scratch copies of it - correct, and none acted),
+1.1.1 and the new package on the same speech:
+
+| Site | 1.1.1 | The new package |
+| --- | --- | --- |
+| The bank | 92.8%, 3 of 512 | 94.7%, 2 |
+| adventure | 85.7%, 5 of 656 (fails - the bar is 90%) | 90.3%, 4 (passes) |
+| ollama-chat | 91.4%, 0 of 784 | 92.7%, 2 ("i need to go home", and "that model is huge" heard "model 2") |
+
+The validator can't start with an empty speech cache: its workers speak a phrase two cases share to one temporary file,
+and a say that hangs is never stopped (tools/testset.js's have a timeout) - mended in the scratch copies only;
+voice-commands' to mend.
+
+Two seconds of speech take 68 ms (1.1.1 87 ms), and the model 69 MB of memory (64 MB). Its small dense layers as plain
+loops: 3% less for a short command. Tried, and not kept: the depthwise convolution three taps at a time (1.4% to 2.1%,
+for a second path).
+
+So the rule is met (people-dev's word error under 15.9%, commands-dev at least 88.6% found, at most 3 none acted), and it
+is 1.2.0's network - network-block merged into main (2026-12-31), the release prepared; publishing it is the user's.
+PicoVox stays pinned at 2.0.13 (2.0.15 is out): the labels and the word file are its, and 2.0.15 would change 6 of the
+corpus's 51,927 sentences (kings' numerals) and no word's phones. Next, each the user's decision, after it is published:
+voice-commands' picohear at ~1.2, and the sites that vendor it.
 
 Not started, each the user's decision: a larger teacher's outputs as the small network's targets (with train-clean-360,
 CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 points above); people at their own
@@ -841,6 +861,10 @@ No - see runs A to M.
 
 - 2026-12-31 - The training's runs are in runs/ (TRAIN_DIR), not downloads/train/: make superclean - which a clean of all
   the projects runs - removed them. No make target removes runs/
+- 2026-12-31 - The network has squeeze-and-excitation, SiLU, and kernels of 9, its depthwise weights float16 (1.25 MB,
+  1.05 before); the language model's weight is 0.75 (0.8) and a blank costs 1.5 (1), the phrases' weight still 0.93 -
+  chosen on people-dev and commands-dev; "hmm" is HH AH M in the word file; and the package hears 0.1 s of silence before
+  an utterance: test-human's word error 16.2% -> 13.3%, test-commands 92.9% -> 94.8% found, none acted 4 -> 2 of 512
 
 - 2026-12-21 - PicoVox is pinned exactly (2.0.13): its G2P makes the training's labels and the word file's phones, so
   another version of it is another model's data. The transcribe tests say "Go back to the start." - run K's network

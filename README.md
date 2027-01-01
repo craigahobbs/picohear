@@ -58,11 +58,12 @@ page (bundled, or `picohear` in the page's import map):
   Hearing the same audio again - as general speech, after its phrases - reuses the network's work. Its 40,000 words
   are public-domain books' - today's ("email", "website", "app", "video", "download") aren't among them, and a word
   the expected phrases add is heard only with them.
-- **In a worker.** `transcribe` takes about 6% of the utterance's length (Node, an Apple M3 Max: 120 ms for two
-  seconds), and longer on a phone - run it in a Web Worker so the page doesn't pause. It needs nothing of the page.
-- **Its cost.** The package is 3.1 MB of JavaScript - the model's 2.2 MB as base64 (1.9 MB with gzip, 1.8 MB with brotli).
-  Loading takes about a tenth of a second and 60 MB of memory; each `expect` about 60 ms, and its phrases 40 MB more
-  (a second decoder).
+- **In a worker.** `transcribe` takes about 4% of the utterance's length (Node, an Apple M3 Max: 70 ms for two
+  seconds - 110 ms the first time), and longer on a phone - run it in a Web Worker so the page doesn't pause. It needs
+  nothing of the page.
+- **Its cost.** The package is 3.1 MB of JavaScript - the model's 2.2 MB as base64 (1.9 MB with gzip, 1.8 MB with
+  brotli). Loading takes about a tenth of a second and 70 MB of memory; each `expect` about 60 ms, and its phrases
+  40 MB more (a second decoder).
 
 Audio that isn't a `Float32Array`, has a sample that isn't a number, or has a sample rate out of range, and a phrase
 that isn't its words (or its words and their phones), has a word not in the word list and no phones, or has phones
