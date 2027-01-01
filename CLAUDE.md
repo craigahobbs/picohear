@@ -72,8 +72,9 @@ optimization loop and then their simplification loop.
 ## The Pipeline
 
 `make corpus everyday speech people testset` (the data - `everyday` takes hours, and resumes where it stopped),
-`make train` (`runs/run` - log.jsonl, best.pt, and last.pt for `--resume`), `make quantize` (the 4-bit fine-tuning,
-`runs/quantized`), `make export` and `make words` (the package's model, `lib/models/`).
+`make train` (`runs/run` - log.jsonl, best.pt, and last.pt for `--resume`), `make tune` (that network, tuned on the
+everyday clips it hadn't heard, `runs/everyday`), `make quantize` (the 4-bit fine-tuning, `runs/everyday-quantized`),
+`make export` and `make words` (the package's model, `lib/models/`).
 
 ## Conventions
 

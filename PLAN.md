@@ -796,9 +796,9 @@ CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 poi
 microphones (Common Voice, CC0 - nothing measures them today); and more than 2 MB.
 
 
-## Now: Everyday Speech
+## Now: Everyday Speech (Done)
 
-2027-01-01, started, on the branch general-speech - and part of 1.2.0 (the user's decision: 1.2.0, prepared on main and
+2027-01-01, on the branch general-speech - and part of 1.2.0 (the user's decision: 1.2.0, prepared on main and
 not published, waits for it; when this is done it merges into main, and 1.2.0's changelog section is made again). General
 speech is measured by books alone, and a person dictates messages. In order: a measure of it, today's words and language model,
 the decoder, and the network only if the hearing is what's left. The model stays about 2.2 MB.
@@ -866,7 +866,7 @@ again. On 1.2.0's network, language model weight 0.85:
 | 0.35 | 12.1% | 20.6% | 14.3% | 13.2% | 93.0% / 0.6% (3) |
 | 0.4 | 11.5% | 20.4% | 14.4% | 13.3% | 93.0% / 0.6% (3) |
 
-By the rule (the books at most 13.0%) the share is 0.25, not 0.3 - on this network; it is chosen again on the fine-tuned one.
+By the rule (the books at most 13.0%) the share is 0.25 on this network; on the fine-tuned one (below), 0.35.
 
 The word file's size is spent as well as it can be: at 30,000 words and 140,000 pairs the books are 13.6%, and at 50,000
 and 100,000 the file is 1.13 MB for the same errors. It stays 40,000 and 120,000.
@@ -877,6 +877,43 @@ clips in the training speech might mend (make speech's --everyday: 14,600 clips,
 first, not a new run - runs/everyday, started 2027-01-01 08:58: 10 epochs at a rate of 0.002, its weights averaged). The
 Indian English voices are 15.5% and 21.0% - an accent the training lacks, which needs people's speech in more accents
 (another version's).
+
+The fine-tuning (runs/everyday: 10 epochs, two hours) and its 4-bit tuning (runs/everyday-quantized, 40 minutes), heard by the
+package: kept - better than the words alone, at the same books and size. Phone error val-voice 5.5% -> 5.1%, people-dev
+7.7% -> 7.5% (7.9% -> 7.7% at 4 bits). With it, the decoder's settings chosen again: the language model's weight 0.95, a blank
+costs 1.75, the phrases' weight 0.88, and the share 0.35.
+
+| | everyday-dev | contributed-dev | people-dev | commands-dev found / wrong (none acted) |
+| --- | --- | --- | --- | --- |
+| 1.2.0 before this | 26.2% | 25.4% | 13.0% | 91.9% / 0.6% (3 of 512) |
+| The words (share 0.25, weight 0.85) | 12.9% | 21.0% | 13.0% | 93.0% / 0.6% (3) |
+| And the network (share 0.35) | 11.3% | 20.2% | 13.0% | 92.3% / 0.3% (3) |
+| And its settings (0.95, 1.75, 0.93) | 10.8% | 19.7% | 13.0% | 93.3% / 0.5% (2) |
+| The same, the phrases' weight 0.88 - what ships | 10.8% | 19.7% | 13.0% | 92.6% / 0.3% (2) |
+
+The phrases' weight is adventure's doing. With the new network it acted on 7 of its 656 none cases (its bar is 6; 1.2.0 acted
+on 4), at both settings of the language model's weight and the blank: "uh huh" heard as "enter", "wow" as "nap", "oops" as
+"up". At 0.91 and 0.9 it is 6, and at 0.88 5. So the noises people make are what the network is worse at now: next time, more
+of them in the training speech than tools/fillers.js's few. A blank costing 1 is better on every sentence, and acts on 5 or 6
+of commands-dev's.
+
+The sites' dev cases, by voice-commands' validator, with the package as it ships - all three pass: bank 95% found (2 of 512
+none cases acted), adventure 91% (5 of 656), ollama-chat 93% (2 of 784).
+
+The test sets, heard once, after everything was chosen (1.2.0 before this, on the same clips, beside them):
+
+| | Before | As it ships |
+| --- | --- | --- |
+| everyday (204 sentences, 8 voices) | 24.0% | 8.2% |
+| contributed (200 sentences people wrote, 8 voices) | 26.4% | 18.9% |
+| human (test-clean) | 13.3% | 13.4% |
+| commands, with the lead-in - found / wrong (none acted) | 94.8% / 0.4% (2 of 512) | 95.4% / 0.3% (2) |
+| commands, at the first sample | 93.6% / 0.6% (2) | 94.8% / 0.2% (2) |
+
+So general speech is better by a quarter on sentences people wrote, and by two thirds on everyday ones (a language model's,
+as much of the text is, so that flatters it); the books are the same (0.1 points worse). Not measured: people speaking
+naturally - these voices are synthetic, and test-clean's people read. Nor does the training have any, or the accents it hears
+worst (Indian English): the next version's.
 
 The local model's memory grew past 100 GB (it keeps every request's state): its requests have a small context now, and it
 is unloaded every 200.
@@ -951,6 +988,12 @@ No - see runs A to M.
   1.05 before); the language model's weight is 0.75 (0.8) and a blank costs 1.5 (1), the phrases' weight still 0.93 -
   chosen on people-dev and commands-dev; "hmm" is HH AH M in the word file; and the package hears 0.1 s of silence before
   an utterance: test-human's word error 16.2% -> 13.3%, test-commands 92.9% -> 94.8% found, none acted 4 -> 2 of 512
+
+- 2027-01-01 - The word file's text has everyday sentences (35% of the model - a local model's, and people's, CC0), and the
+  network is tuned on everyday clips (make tune); the language model's weight is 0.95 (0.75), a blank costs 1.75 (1.5), and
+  the phrases' weight is 0.88 (0.93) - chosen on the dev sets and the sites: everyday speech's word error 24.0% -> 8.2%, and
+  26.4% -> 18.9% on sentences people wrote, test-human 13.3% -> 13.4%, test-commands 94.8% -> 95.4% found. The everyday
+  sentences are in runs/everyday-text/ (EVERYDAY_DIR), which no make target removes - they can't be made the same again
 
 - 2026-12-21 - PicoVox is pinned exactly (2.0.13): its G2P makes the training's labels and the word file's phones, so
   another version of it is another model's data. The transcribe tests say "Go back to the start." - run K's network

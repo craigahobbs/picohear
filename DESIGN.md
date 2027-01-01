@@ -54,8 +54,10 @@ teaches that synthesizer - PLAN.md's runs A to M), so the network hears people:
    sounds, shared with the training labels.
 4. **The language model** (data) - an interpolated Kneser-Ney word bigram. The words and the language model are one
    file (`lib/words.js`): varint word indexes and one-byte log-probabilities (tenths of a nat - no measurable cost),
-   1.0 MB (0.5 MB with brotli) for 40K words and 120K pairs - from 20 million words of books (the training's, and
-   LibriSpeech's language model text), the pairs that most change the model kept.
+   1.0 MB (0.5 MB with brotli) for 40K words and 120K pairs, the pairs that most change the model kept. Its text is two
+   sources, each with its own counts: 20 million words of books (the training's, and LibriSpeech's language model text),
+   and, 35% of the model, 2.25 million words of everyday sentences (`tools/everyday.js`) - what people say today, which
+   the books lack ("email", "website", "app"): a local language model's, and people's (CC0).
 5. **The decoder** (code) - a beam search for the words whose phones best fit the network's, weighted by the language
    model, and optionally favoring a site's expected phrases (its commands): their model (`phraseModel` - each word's
    phones, how often each word follows another, and the next words after two words where the two narrow them - "the"
@@ -82,7 +84,9 @@ Two kinds of speech:
 The generated speech:
 
 - **Texts** - the pinned Project Gutenberg books (train/data/books.json, PicoVox's pins), each sentence's words and
-  phones as PicoVox's front end says them (tools/corpus.js)
+  phones as PicoVox's front end says them (tools/corpus.js); and the everyday sentences (tools/everyday.js - Qwen 4 35B's,
+  through Ollama, pinned by its checkpoint's digest - Apache 2.0; Tatoeba's CC0 sentences; and those Common Voice's
+  volunteers contributed, CC0), 200 of them a voice
 - **Voices** - the voice sources (tools/voices/, tools/speech.js): Phonon (a local TTS model through Ollama, pinned by
   its checkpoint's digest - Apache 2.0, its model and voices): its 25 standard British and American voices and 12
   characters; PicoVox (MIT): its 12 voices in its 11 styles, at rates of 0.8 to 1.3; and Kokoro (Kokoro-82M - Apache
@@ -113,6 +117,11 @@ People and voices the training never hears, all of them:
   page's voice detector keeps before the speech (tools/hear.js --lead-in)
 - **commands-dev** - the same phrases spoken by eight other macOS voices - chooses the decoder's command settings (the
   phrases' weight)
+- **everyday** and **everyday-dev** - everyday sentences (train/data/everyday.json - messages, reminders, questions),
+  spoken by natural voices - macOS's, and the training's held-out ones, each set its own. **contributed** and
+  **contributed-dev** - the same of sentences people wrote (train/data/contributed.json - Common Voice's volunteers',
+  CC0), the better measure: a language model wrote everyday's, as it did much of the language model's text. None of their
+  sentences is in the training's text. The dev sets choose the text, its share, and the decoder's settings
 - **val-voice** - two of Phonon's voices held out (Bryony and Teddy), and two of Kokoro's (am_michael and bf_isabella)
 
 The phone error rate (greedy decoding) first; then, with the words and language model, the word error rate; then the

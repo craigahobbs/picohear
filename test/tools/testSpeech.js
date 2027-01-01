@@ -220,18 +220,18 @@ test('speech, everyday sentences', async (context) => {
     const dir = tempDir(context);
     const args = writeSentences(dir);
     writeFileSync(`${dir}/everyday.jsonl`, [
-        {'id': textHash('send it now'), 'text': 'send it now', 'phones': 'S EH N D | IH T | N AW'},
+        {'id': '0002cccccccccccc', 'text': 'send it now', 'phones': 'S EH N D | IH T | N AW'},
         {'id': '0032bbbbbbbbbbbb', 'text': 'held out', 'phones': 'HH EH L D | AW T'},
-        {'id': textHash('call me'), 'text': 'call me', 'phones': 'K AO L | M IY'}
+        {'id': '0001aaaaaaaaaaaa', 'text': 'call me', 'phones': 'K AO L | M IY'}
     ].map((sentence) => JSON.stringify(sentence)).join('\n'));
     logged(context);
 
     // Each voice that isn't held out says the next, by their IDs - not the held-out one
     const plain = voiceSource({'engine': 'plain', 'voices': ['Ann', 'Bo', 'Cy'], 'heldOut': new Set(['Bo']), 'clips': 0});
     await main([...args, `${dir}/everyday.jsonl`, '--everyday=1'], [plain]);
-    const texts = ['send it now', 'call me'].sort((first, second) => (textHash(first) < textHash(second) ? -1 : 1));
     assert.deepEqual(readClips(dir).map(({path, split, text}) => [path, split, text]), [
-        [`plain/Ann/e-${textHash(texts[0])}.wav`, 'train', texts[0]], [`plain/Cy/e-${textHash(texts[1])}.wav`, 'train', texts[1]]
+        [`plain/Ann/e-${textHash('call me')}.wav`, 'train', 'call me'],
+        [`plain/Cy/e-${textHash('send it now')}.wav`, 'train', 'send it now']
     ]);
 });
 
