@@ -41,11 +41,15 @@ teaches that synthesizer - PLAN.md's runs A to M), so the network hears people:
 
 1. **The front end** (code) - 16 kHz audio to log-mel frames: 32 ms windows every 10 ms (the first at the first
    sample, no padding), 80 bands from 60 to 7600 Hz, each band's mean over the utterance removed. A whole utterance at
-   a time - the voice detector's, after its speech ends.
-2. **The network** (weights) - log-mel frames to the 39 ARPAbet phones (and CTC's blank) every 20 ms. Exported
+   a time - the voice detector's, after its speech ends. The package hears 0.1 s of silence before it: without a moment
+   of quiet first, the network loses the first phone.
+2. **The network** (weights) - log-mel frames to the 39 ARPAbet phones (and CTC's blank) every 20 ms: a strided
+   convolution, then residual blocks - a dilated depthwise convolution (kernels of 9), a pointwise one, SiLU, and
+   squeeze-and-excitation (each channel scaled by what the utterance's average says: whose voice, which room). Exported
    (`export.py`) with batch norm folded into the convolutions, as a safetensors file - float32, or quantized: each group
    of 32 weights is a float16 scale and a small signed integer per weight (`--bits`, packed), dequantized on load
-   (`lib/model.js`). The network (384 channels, 11 blocks) is 7.3 MB as float32, 1.0 MB at 4 bits.
+   (`lib/model.js`). The depthwise kernels, 2% of the weights, stay float16: at 4 bits they cost as much as the
+   pointwise ones, 80% of them. The network (384 channels, 11 blocks) is 8.2 MB as float32, 1.25 MB at 4 bits.
 3. **The words** (data) - a word list and each word's phones, from PicoVox's G2P - the one definition of how a word
    sounds, shared with the training labels.
 4. **The language model** (data) - an interpolated Kneser-Ney word bigram. The words and the language model are one
@@ -87,7 +91,10 @@ The generated speech:
   are what was said), at rates of 0.9 to 1.15. A source is a module - adding or swapping one (better voices) is a module
   and a line in tools/speech.js. Not macOS's voices - their license is for personal, non-commercial use; they only
   measure
-- **Short utterances** - fragments of one to four words of the training sentences, as commands are short
+- **Short utterances** - fragments of one to four words of the training sentences, as commands are short; the filler
+  sounds, alone and before a fragment; and the short replies people say alone ("yes", "okay")
+- **Short averages** - half the training's utterances have their averages (the bands' means, and squeeze-and-excitation's)
+  taken over a short stretch (0.3 to 2 s): a command's average says less about its voice than a sentence's
 - **Variation**, generated on the GPU (train/src/picohear_train/augment.py) - speed 0.85 to 1.15; silence before and
   after (0 to 0.6 s); another talker underneath (a fifth, 10 to 30 dB down); reverb (half: RT60 0.1 to 0.7 s,
   direct-to-reverberant ratio -3 to 15 dB); noise (white, pink, or brown - half at 5 to 40 dB SNR, the rest a

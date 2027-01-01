@@ -4,11 +4,11 @@
 [![GitHub](https://img.shields.io/github/license/craigahobbs/picohear)](https://github.com/craigahobbs/picohear/blob/main/LICENSE)
 [![Responsible Maintenance](https://craigahobbs.github.io/responsible-maintenance/badge.svg)](https://craigahobbs.github.io/responsible-maintenance/)
 
-PicoHear is English speech recognition in pure JavaScript, its model about two megabytes (1.7 MB compressed): a small
+PicoHear is English speech recognition in pure JavaScript, its model about two megabytes (1.8 MB compressed): a small
 network hears phones, and a word list, a language model, and a decoder turn them into text - numbers as digits
 ("transfer 100 dollars"). No dependencies, no server, no WebAssembly. It's meant for a site you talk to: its commands,
-expected phrases it favors, recognized well (92% of a banking site's commands, said by eight synthetic voices it never
-heard, matched with [voice-commands](https://github.com/craigahobbs/voice-commands)); and general speech roughly (16%
+expected phrases it favors, recognized well (95% of a banking site's commands, said by eight synthetic voices it never
+heard, matched with [voice-commands](https://github.com/craigahobbs/voice-commands)); and general speech roughly (13%
 word error on LibriSpeech test-clean - a large recognizer's is a few percent).
 
 Part of the PicoVox family: [PicoVox](https://github.com/craigahobbs/picovox) speaks, PicoHear hears.
@@ -46,7 +46,8 @@ page (bundled, or `picohear` in the page's import map):
 - **Any sample rate.** The network hears 16 kHz (`SAMPLE_RATE`) - `transcribe` resamples other rates (8 to 192 kHz).
   `Resampler` resamples audio as it comes, a block at a time.
 - **A lead-in.** Keep the sound before the speech, as a voice detector does - about 0.3 seconds. Audio that starts at
-  the speech's first sample often loses its first word (the banking site's commands found: 92% with it, 82% without).
+  the speech's first sample is heard nearly as well (the banking site's commands found: 95% with it, 94% without) -
+  audio that starts after it has lost what was said.
 - **Expected phrases.** Each is its spoken-form words ("show page two", not "show page 2"), each in the word list - a
   word that isn't has its phones: `{'text': 'open zorbify', 'phones': 'OW P AH N | Z AO R B IH F AY'}` (ARPAbet without
   stress digits - `PHONES` - as PicoVox's pronunciations give them, " | " between words). `phraseModel` makes their
@@ -59,7 +60,7 @@ page (bundled, or `picohear` in the page's import map):
   the expected phrases add is heard only with them.
 - **In a worker.** `transcribe` takes about 6% of the utterance's length (Node, an Apple M3 Max: 120 ms for two
   seconds), and longer on a phone - run it in a Web Worker so the page doesn't pause. It needs nothing of the page.
-- **Its cost.** The package is 2.8 MB of JavaScript - the model's 2 MB as base64 (1.7 MB with gzip or brotli).
+- **Its cost.** The package is 3.1 MB of JavaScript - the model's 2.2 MB as base64 (1.9 MB with gzip, 1.8 MB with brotli).
   Loading takes about a tenth of a second and 60 MB of memory; each `expect` about 60 ms, and its phrases 40 MB more
   (a second decoder).
 

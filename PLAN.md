@@ -764,6 +764,10 @@ people-dev's word error:
 (1.1.1 finds 80.0% at the first sample.) Only the sound before matters - 0.5 s after it alone finds 71.8%. In silence,
 noise, or a click the new network hears nothing, with it or without; 1.1.1 hears "it" in noise.
 
+The test sets again, as the package ships (with the silence; chosen on commands-dev, above): test-human 13.3%,
+test-commands 94.8% found, 0.4% wrong, 2 of 512 none acted ("can you hear me" and "how much money do you have"), and
+93.6% found without the lead-in (1.1.1 85.8%). Better than 1.1.1 on all of them.
+
 When one passes (people-dev's word error under 15.9%, commands-dev at least 88.6% found, at most 3 none acted): the test
 sets once, make export and words, the decoder's sweep, the sites' validation, the docs, and 1.2.0.
 
