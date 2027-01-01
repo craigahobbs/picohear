@@ -796,6 +796,39 @@ CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 poi
 microphones (Common Voice, CC0 - nothing measures them today); and more than 2 MB.
 
 
+## Now: Everyday Speech
+
+2027-01-01, started, on the branch general-speech (main is 1.2.0's release, until it is published) - general speech is
+measured by books alone, and a person dictates messages. In order: a measure of it, today's words and language model,
+the decoder, and the network only if the hearing is what's left. The model stays about 2.2 MB.
+
+The measure: 408 everyday sentences (train/data/everyday.json - written by Claude, to measure and never to train), every
+other one everyday-dev's (which chooses) and the others everyday's (measured once), each set in natural voices of its own -
+macOS's, and the four Phonon and Kokoro voices held out of the training (tools/testset.js). macOS's robotic voices (Eddy,
+Flo, and the other Eloquence ones) were tried first and aren't a person's measure: 38% to 52% word error, where the
+natural ones are 18% to 33%.
+
+Where 1.2.0 is on everyday-dev: word error 26.2% (people-dev 13.0%), phone error 13.9% (7.9%), and 3.6% of its words
+aren't in the list ("email", "weekend", "photos", "app"). With those added (an oracle), 23.9%; with perfect phones, 10.6%,
+and 3.7% with both. So the words and the language model are worth a lot, and the hearing more.
+
+The text is a local model's, as decided (Qwen 4 35B, Apache 2.0, through Ollama - tools/everyday.js: 1,752 requests of 60
+sentences). tools/words.js mixes it with the books as a source of its own, by a share (--everyday, --share); without it,
+the word file is 1.2.0's, byte for byte. The first eighth of it (189,000 words), 1.2.0's network and decoder:
+
+| Everyday sentences' share | everyday-dev | people-dev | commands-dev found (none acted) |
+| --- | --- | --- | --- |
+| None (1.2.0) | 26.2% | 13.0% | 91.9% (3 of 512) |
+| 0.05 | 17.9% | 13.0% | 92.1% (6) |
+| 0.15 | 15.7% | 13.2% | 92.1% (6) |
+| 0.3 | 15.1% | 13.5% | 91.9% (6) |
+| 0.5 | 14.4% | 13.8% | 92.0% (6) |
+| 0.7 | 13.7% | 14.1% | 92.1% (6) |
+
+One language model wrote the text and another the sentences, so this may flatter it: 200 sentences that people wrote
+(Tatoeba's, CC BY 2.0, chosen by their hash - to measure only) are the check.
+
+
 ## Before: People's Speech
 
 Runs R (run A's network, people only) and RW (512 channels, people and the generated speech) - restarted from scratch

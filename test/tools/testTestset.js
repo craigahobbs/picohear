@@ -75,9 +75,9 @@ test('testset', async (context) => {
     // Tessa's "no" was said before
     mkdirSync(`${dir}/test/commands/Tessa`, {'recursive': true});
     writeFileSync(`${dir}/test/commands/Tessa/${textHash('no')}.wav`, 'the no before');
-    await main(args, source(), site);
+    await main(args, source(), site, []);
     assert.deepEqual(output, [
-        '1249 clips, 1248 to make', `${dir}/test/clips.jsonl: general 1200, commands 24, commands-dev 24, human 1`
+        '1249 clips, 1248 to make', `${dir}/test/clips.jsonl: general 1200, commands 24, commands-dev 24, everyday 0, everyday-dev 0, human 1`
     ]);
 
     // General - each voice says the next 150 held-out sentences, by their IDs
@@ -113,10 +113,55 @@ test('testset', async (context) => {
 
     // Made again, nothing is made
     const again = source();
-    await main(args, again, site);
+    await main(args, again, site, []);
     assert.equal(output[2], '1249 clips, 0 to make');
     assert.deepEqual(again.commands, []);
     assert.deepEqual(readClips(dir), clips);
+});
+
+
+test('testset, everyday', async (context) => {
+    const dir = tempDir(context);
+    const [args, site] = writeFiles(dir, {'commands': {}}, [sentence(1, 'the cat is a cat')]);
+    const output = logged(context);
+
+    // The engines' clips - one says words, and one their phonemes
+    const spoken = [];
+    const engine = (name, pronounce) => ({
+        'engine': name,
+        pronounce,
+        'speak': (clips, progress, outDir) => {
+            for (const {file, voice, rate, speak} of clips) {
+                writeFileSync(file, `${voice}: ${speak}`);
+                spoken.push([name, voice, rate, outDir]);
+                progress();
+            }
+            return Promise.resolve();
+        }
+    });
+    const engines = [engine('phonon'), engine('kokoro', (text) => ({'phones': `phonemes' ${text}`, 'speak': `/${text}/`}))];
+    await main(args, source(), site, ['Call me.', 'Where are you?', 'On my way.'], engines);
+    assert.equal(
+        output[1], `${dir}/test/clips.jsonl: general 0, commands 0, commands-dev 0, everyday 8, everyday-dev 8, human 1`
+    );
+
+    // Every other sentence is everyday-dev's, each in its set's voices
+    const clips = readClips(dir).filter(({set}) => set !== 'human');
+    const said = (set, name) => clips.filter((clip) => clip.set === set && clip.voice === name)
+        .map(({path, text, phones}) => [text, phones, readFileSync(`${dir}/test/${path}`, 'utf8')]);
+    assert.deepEqual(said('everyday-dev', 'Rishi (English (India))'), [
+        ['Call me.', 'the phones of Call me.', 'Rishi (English (India)): Call me.'],
+        ['On my way.', 'the phones of On my way.', 'Rishi (English (India)): On my way.']
+    ]);
+    assert.deepEqual(said('everyday-dev', 'Bryony')[0], ['Call me.', 'the phones of Call me.', 'Bryony: Call me.']);
+    assert.deepEqual(said('everyday-dev', 'am_michael')[0], ['Call me.', "phonemes' Call me.", 'am_michael: /Call me./']);
+    assert.deepEqual([...new Set(clips.filter(({set}) => set === 'everyday').map(({voice}) => voice))], [
+        ...Object.values(VOICES).slice(0, 6), 'Teddy', 'bf_isabella'
+    ]);
+
+    // The engines' models are the speech's
+    assert.deepEqual(spoken.slice(0, 2), [['phonon', 'Bryony', 1, `${dir}/speech`], ['phonon', 'Teddy', 1, `${dir}/speech`]]);
+    assert.equal(spoken.length, 6);
 });
 
 
@@ -126,7 +171,7 @@ test('testset, few held-out sentences', async (context) => {
     const [args, site] = writeFiles(dir, {'commands': {}}, HELD_OUT.slice(0, 3));
     logged(context);
     const say = source();
-    await main(args, say, site);
+    await main(args, say, site, []);
     const clips = readClips(dir).filter(({set}) => set === 'general');
     assert.deepEqual(clips.map(({path}) => path).sort(), Object.keys(VOICES).flatMap(
         (name) => HELD_OUT.slice(0, 3).map(({id}) => `general/${name}/${id}.wav`)
@@ -142,7 +187,7 @@ test('testset, a voice that hangs', async (context) => {
 
     // The first two fail, and are said again
     const say = source(2);
-    await main(args, say, site);
+    await main(args, say, site, []);
     assert.equal(say.commands.length, 1202);
     const path = `${dir}/test/general/Samantha-English-US/0032aaaaaaaaaaaa.wav`;
     assert.deepEqual(say.commands[0], [
@@ -159,7 +204,7 @@ test('testset, a voice that fails', async (context) => {
     const dir = tempDir(context);
     const [args, site] = writeFiles(dir);
     logged(context);
-    await assert.rejects(main(args, source(Infinity), site), /^Error: say failed \(\d+\)$/);
+    await assert.rejects(main(args, source(Infinity), site, []), /^Error: say failed \(\d+\)$/);
     assert.deepEqual(readdirSync(`${dir}/test/general/Samantha-English-US`), []);
 });
 
@@ -175,12 +220,17 @@ test('testset, the command line', async (context) => {
             export const label = (text) => ({text, 'phones': ''});
             export const convert = async (flac, path) => writeFileSync(path, flac);
             export const run = async (command, args) => writeFileSync(args[3], args[5]);
-        `
+        `,
+        './voices/phonon.js': "export default {'engine': 'phonon', 'speak': async () => {}};",
+        './voices/kokoro.js': "export default {'engine': 'kokoro', 'speak': async () => {}};"
     });
+
+    // The everyday sentences are 408 - half of them by four voices, and half by eight
     assert.deepEqual(result, {
         'status': 0,
-        'stdout': `1249 clips, 1249 to make\n${dir}/test/clips.jsonl: general 1200, commands 24, commands-dev 24, human 1\n`,
+        'stdout': `3697 clips, 3697 to make\n${dir}/test/clips.jsonl: general 1200, commands 24, commands-dev 24, everyday 1632, ` +
+            'everyday-dev 816, human 1\n',
         'stderr': ''
     });
-    assert.equal(readClips(dir).length, 1249);
+    assert.equal(readClips(dir).length, 3697);
 });
