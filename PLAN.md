@@ -826,8 +826,28 @@ the word file is 1.2.0's, byte for byte. The first eighth of it (189,000 words),
 | 0.5 | 14.4% | 13.8% | 92.0% (6) |
 | 0.7 | 13.7% | 14.1% | 92.1% (6) |
 
-One language model wrote the text and another the sentences, so this may flatter it: 200 sentences that people wrote
-(Tatoeba's, CC BY 2.0, chosen by their hash - to measure only) are the check.
+One language model wrote the text and another the sentences, so this may flatter it. Two checks, each 200 sentences that
+people wrote (chosen by their hash, to measure only, in everyday-dev's voices): Tatoeba's (CC BY 2.0), and the small files
+volunteers gave Common Voice (CC0). They say the gain is real and about a third of what everyday-dev says. They also say
+people's own sentences are worth adding: Tatoeba's CC0 ones (348,000 words, its stock names' sentences left out) help on
+Common Voice's sentences too, which they have nothing to do with. The first quarter of the text (325,000 words):
+
+| Text (share 0.3, language model weight 0.75) | everyday-dev | Tatoeba's | Common Voice's | people-dev |
+| --- | --- | --- | --- | --- |
+| None (1.2.0) | 26.2% | 17.2% | 26.2% | 13.0% |
+| The local model's | 13.8% | 15.8% | 23.6% | 13.5% |
+| Tatoeba's CC0 | 19.8% | 15.5% | 24.0% | 14.0% |
+| Both | 14.5% | 15.2% | 22.3% | 13.5% |
+
+The false acts that doubled (3 to 6) were all "hmm", heard as "home": the text has the word, and its phones for it were
+used in place of the fillers' own. A filler now has its own whatever the text's are, and it is 3 again.
+
+The books' loss is won back by the language model's weight - a better model deserves more of it: at 0.85 (with both, and a
+share of 0.15), everyday-dev 14.9%, Tatoeba's 14.8%, people-dev 12.9%, and commands-dev 93.0% found, 0.6% wrong, 3 acted.
+At 0.95 every word error falls again, but 5 or 6 are acted on. A beam of 128 is worth 0.1 to 0.2 points, at twice the time.
+
+The local model's memory grew past 100 GB (it keeps every request's state): its requests have a small context now, and it
+is unloaded every 200.
 
 
 ## Before: People's Speech
