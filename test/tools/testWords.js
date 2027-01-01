@@ -12,7 +12,7 @@ import test from 'node:test';
 
 // The filler sounds, as PicoVox says them - added to every word list
 const FILLERS = {
-    'hmm': 'HH M', 'mm': 'M', 'mhm': 'AH M HH AH M', 'huh': 'HH AH', 'uh': 'AH', 'um': 'AH M', 'ah': 'AA', 'oh': 'OW', 'er': 'ER'
+    'hmm': 'HH AH M', 'mm': 'M', 'mhm': 'AH M HH AH M', 'huh': 'HH AH', 'uh': 'AH', 'um': 'AH M', 'ah': 'AA', 'oh': 'OW', 'er': 'ER'
 };
 
 

@@ -23,7 +23,7 @@
 import {addWords, encodeWords} from '../lib/words.js';
 import {createReadStream, readFileSync, writeFileSync} from 'node:fs';
 import {label, lmText} from './librispeech.js';
-import {FILLERS} from './fillers.js';
+import {FILLERS, FILLER_PHONES} from './fillers.js';
 import {createGunzip} from 'node:zlib';
 import {createInterface} from 'node:readline';
 import process from 'node:process';
@@ -152,7 +152,7 @@ export async function main(args, downloadText = lmText) {
         'unigrams': Array.from({'length': boundary + 1}, (_unused, word) => Math.log(unigram(word))),
         backoffs,
         bigrams
-    }, Object.fromEntries(FILLERS.map(label).map(({text, phones: fillerPhones}) => [text, fillerPhones])));
+    }, Object.fromEntries(FILLERS.map((filler) => [filler, FILLER_PHONES[filler] ?? label(filler).phones])));
     const bytes = encodeWords(all);
     writeFileSync(outPath, bytes);
     const pairCount = Object.values(bigrams).reduce((sum, list) => sum + list.length, 0);

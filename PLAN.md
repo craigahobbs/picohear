@@ -705,6 +705,38 @@ The bar, measured again on the data made again (the released network): people-de
 found, 0.5% wrong, 3 of 512 none acted - as it was, so the sets stand for the lost ones. With "hmm" as HH AH M in the word
 file (a scratch copy), the released network's are the same: 15.9%, 88.5%, 0.5%, and 3 (all "how much money do you have").
 
+Its result (2026-12-31, 40 epochs in 5 hours 35 minutes, and 3 epochs at 4 bits - the network 1.25 MB):
+
+| Network | People-dev's phone error | Word error | Commands found | Wrong | None acted |
+| --- | --- | --- | --- | --- | --- |
+| Unquantized (the average) | 7.7% | 12.6% | 91.5% | 0.9% | 8 of 512 |
+| 4 bits | 7.9% | 12.8% | 92.4% | 0.6% | 9 |
+| 4 bits, "hmm" as HH AH M | 7.9% | 12.8% | 92.2% | 0.6% | 6 |
+
+The most commands found of any network, and none acted over the rule's 3. The six: "how much money do you have" heard "do
+i have" (three, as the released network hears it), and three the released network doesn't act on - "the oven settings are
+wrong" heard "see the settings", "the settings on my phone are confusing" "edit my settings", and "I'm going to the
+store" "go to the start". Those are speech bent to a phrase, so the decoder's settings were swept on the same outputs
+(runs/scratch/sweep.sh and sweep2.sh - 148 combinations of the phrases' weight, the language model's, and the blank
+penalty). This network's commands have room that full2's hadn't: a language model weight of 0.7 or 0.75 finds over 90%
+with 3 or fewer none acted, over a broad range. With make words' own word file ("hmm" as HH AH M - tools/fillers.js's
+FILLER_PHONES), 4 bits, the nearest candidates:
+
+| Phrases' weight | lm weight | Blank penalty | Word error | Commands found | Wrong | None acted |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0.93 | 0.8 | 1 (the released defaults) | 12.8% | 92.2% | 0.6% | 6 of 512 |
+| 0.93 | 0.75 | 1.5 | 13.0% | 91.8% | 0.6% | 3 |
+| 0.9 | 0.75 | 1.5 | 13.0% | 91.3% | 0.6% | 3 |
+| 0.9 | 0.7 | 1 | 13.0% | 90.6% | 0.5% | 3 |
+| 0.85 | 0.7 | 1 | 13.0% | 89.7% | 0.4% | 2 |
+
+Chosen before the test sets were heard: 0.93 (as it was), 0.75, and 1.5 - the most found with 3 none acted (the three
+"do i have"); its neighbors have 3 or 4. So it passes, just: 3 is the rule's most, and it was chosen from many on those 512
+cases. People reading books never act, with any of them (people-dev's 2,703 utterances with the bank's phrases
+expected). "Hmm" with its vowel doesn't cost the voices that say it without one: of the training voices' 219, 199 are
+heard as a filler (198 before). voice-commands' validator doesn't choose - its quick voices and the bank's phrases are
+test-commands.
+
 When one passes (people-dev's word error under 15.9%, commands-dev at least 88.6% found, at most 3 none acted): the test
 sets once, make export and words, the decoder's sweep, the sites' validation, the docs, and 1.2.0.
 
