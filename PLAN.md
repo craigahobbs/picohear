@@ -717,7 +717,7 @@ The most commands found of any network, and none acted over the rule's 3. The si
 i have" (three, as the released network hears it), and three the released network doesn't act on - "the oven settings are
 wrong" heard "see the settings", "the settings on my phone are confusing" "edit my settings", and "I'm going to the
 store" "go to the start". Those are speech bent to a phrase, so the decoder's settings were swept on the same outputs
-(runs/scratch/sweep.sh and sweep2.sh - 148 combinations of the phrases' weight, the language model's, and the blank
+(runs/scratch/sweep.sh and sweep2.sh - 144 combinations of the phrases' weight, the language model's, and the blank
 penalty). This network's commands have room that full2's hadn't: a language model weight of 0.7 or 0.75 finds over 90%
 with 3 or fewer none acted, over a broad range. With make words' own word file ("hmm" as HH AH M - tools/fillers.js's
 FILLER_PHONES), 4 bits, the nearest candidates:
@@ -736,6 +736,19 @@ cases. People reading books never act, with any of them (people-dev's 2,703 utte
 expected). "Hmm" with its vowel doesn't cost the voices that say it without one: of the training voices' 219, 199 are
 heard as a filler (198 before). voice-commands' validator doesn't choose - its quick voices and the bank's phrases are
 test-commands.
+
+The test sets, once (2026-12-31) - the released package (1.1.1) and the new one, each with its own model and decoder's
+defaults, on the same clips (test-commands is spoken again, so 1.1.1's are not its numbers before - 91.7% found, 0.4%
+wrong, 1.2% acted, 81.7% without the lead-in):
+
+| | 1.1.1 | The new network |
+| --- | --- | --- |
+| test-human, word error | 16.2% | 13.4% |
+| test-commands with the lead-in, found (wrong, none acted) | 92.9% (0.5%, 4 of 512) | 94.9% (0.4%, 2 of 512) |
+| test-commands without it | 85.8% (0.5%, 5) | 74.2% (1.0%, 6) |
+
+It is kept: better at all the package is for - and worse without the sound before the speech, which a voice detector's
+utterance has and another's audio may not.
 
 When one passes (people-dev's word error under 15.9%, commands-dev at least 88.6% found, at most 3 none acted): the test
 sets once, make export and words, the decoder's sweep, the sites' validation, the docs, and 1.2.0.
