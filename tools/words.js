@@ -16,14 +16,14 @@
 // The word list is the text's most common words, each with the sentences' most common phones for it - or, for a word the
 // corpus lacks, PicoVox's G2P of the word alone (a word it says as other words is left out). A site's expected phrases
 // (PicoHear.expect's phrase model) add their words when the site loads (lib/words.js's addWords). The filler sounds
-// (tools/fillers.js) the text lacks are added here.
+// (tools/fillers.js) the text lacks are added here, and each that has its own phones there has them whatever the text's are.
 //
 // The language model is an interpolated Kneser-Ney bigram (discount 0.75) of each source: a seen pair's probability is its
 // discounted count plus a share of the word's "continuation" probability (how many words it follows); an unseen pair's is
-// that share alone. After a word, the sources count by how often each has the word. Pairs with a word not in the list are not counted. The pairs that most change the model are kept (their
-// weighted difference: the count times the log of the pair's probability over its backoff estimate), and each context's
-// backoff renormalized: the probability left over by the kept pairs, over the continuation probability of the words not
-// kept. The word file is lib/words.js's.
+// that share alone. After a word, the sources count by how often each has the word. Pairs with a word not in the list are
+// not counted. The pairs that most change the model are kept (their weighted difference: the count times the log of the
+// pair's probability over its backoff estimate), and each context's backoff renormalized: the probability left over by the
+// kept pairs, over the continuation probability of the words not kept. The word file is lib/words.js's.
 
 import {FILLERS, FILLER_PHONES} from './fillers.js';
 import {addWords, encodeWords} from '../lib/words.js';
@@ -111,7 +111,8 @@ export async function main(args, downloadText = lmText) {
         }
         const forms = pronunciations.get(word);
         const commonest = forms && [...forms.entries()].sort((first, second) => second[1] - first[1])[0][0];
-        const labeled = forms ? {'text': word, 'phones': commonest} : label(word);
+        const said = FILLER_PHONES[word] ?? commonest;
+        const labeled = said ? {'text': word, 'phones': said} : label(word);
         if (labeled.text === word) {
             words.push(word);
             phones.push(labeled.phones);

@@ -77,7 +77,8 @@ test('testset', async (context) => {
     writeFileSync(`${dir}/test/commands/Tessa/${textHash('no')}.wav`, 'the no before');
     await main(args, source(), site, []);
     assert.deepEqual(output, [
-        '1249 clips, 1248 to make', `${dir}/test/clips.jsonl: general 1200, commands 24, commands-dev 24, everyday 0, everyday-dev 0, human 1`
+        '1249 clips, 1248 to make',
+        `${dir}/test/clips.jsonl: general 1200, commands 24, commands-dev 24, everyday 0, everyday-dev 0, human 1`
     ]);
 
     // General - each voice says the next 150 held-out sentences, by their IDs

@@ -21,8 +21,9 @@ const OLLAMA = 'http://localhost:11434';
 const MODEL = 'qwen4:35b-a3b';
 const DIGEST = 'a6ea9e374c39';
 
-// The requests at a time - more are no faster
+// The requests at a time - more are no faster - and between unloading the model: its memory grows, about 1 GB each 6 requests
 const JOBS = 4;
+const LOADED = 200;
 
 // What the sentences are about, and their kinds
 const TOPICS = [
@@ -41,11 +42,13 @@ const TOPICS = [
     'meetings', 'deadlines and projects', 'coworkers and bosses', 'presentations and reports', 'spreadsheets and documents',
     'remote work', 'vacation days and schedules', 'sales and customers', 'software development', 'marketing and design',
     'construction and contractors', 'a small business', 'restaurant work and shifts', 'nurses and hospitals', 'doctor appointments',
-    'the dentist', 'medicine and the pharmacy', 'colds, headaches, and allergies', 'injuries and physical therapy', 'mental health and stress',
+    'the dentist', 'medicine and the pharmacy', 'colds, headaches, and allergies', 'injuries and physical therapy',
+    'mental health and stress',
     'sleep', 'the gym and working out', 'running and cycling', 'yoga and stretching', 'football and basketball', 'baseball and soccer',
     'swimming and the beach', 'hiking and camping', 'skiing and snow', 'fishing and boats', 'road trips', 'flights and airports',
     'hotels and vacation rentals', 'passports and travel plans', 'trains, buses, and the subway', 'driving and traffic',
-    'parking', 'car repairs', 'gas and electric cars', 'directions and maps', 'rideshares and taxis', 'the weather', 'storms and emergencies',
+    'parking', 'car repairs', 'gas and electric cars', 'directions and maps', 'rideshares and taxis', 'the weather',
+    'storms and emergencies',
     'the news', 'elections and government', 'the post office and packages', 'libraries and books', 'museums and concerts',
     'television', 'celebrities and gossip', 'art and crafts', 'photography', 'learning a language', 'playing an instrument',
     'science and space', 'history and geography', 'math and measurements', 'time and dates', 'lost and found things', 'being late',
@@ -62,22 +65,27 @@ const KINDS = [
 ];
 
 
-// The language model's sentences for a request - its text
-async function write(prompt, seed) {
+// Ask the language model - its response
+async function ask(request) {
     const response = await fetch(`${OLLAMA}/api/chat`, {
         'method': 'POST',
-        'body': JSON.stringify({
-            'model': MODEL,
-            'stream': false,
-            'think': false,
-            'options': {'temperature': 1, seed, 'num_predict': 2000},
-            'messages': [{'role': 'user', 'content': prompt}]
-        })
+        'body': JSON.stringify({'model': MODEL, 'stream': false, ...request})
     });
     if (!response.ok) {
         throw new Error(`Everyday sentences: HTTP ${response.status} ${await response.text()}`);
     }
-    return (await response.json()).message.content;
+    return response.json();
+}
+
+
+// The language model's sentences for a request - its text
+async function write(prompt, seed) {
+    const {message} = await ask({
+        'think': false,
+        'options': {'temperature': 1, seed, 'num_ctx': 8192, 'num_predict': 2000},
+        'messages': [{'role': 'user', 'content': prompt}]
+    });
+    return message.content;
 }
 
 
@@ -100,15 +108,20 @@ export async function main([outDir], topics = TOPICS, kinds = KINDS) {
         const {models} = await (await fetch(`${OLLAMA}/api/tags`)).json();
         const digest = models.find((model) => model.name === MODEL)?.digest;
         if (!digest?.startsWith(DIGEST)) {
-            throw new Error(`Everyday sentences: Ollama's ${MODEL} is ${digest?.slice(0, DIGEST.length) ?? 'not installed'}, not the pinned ${DIGEST}`);
+            const installed = digest?.slice(0, DIGEST.length) ?? 'not installed';
+            throw new Error(`Everyday sentences: Ollama's ${MODEL} is ${installed}, not the pinned ${DIGEST}`);
         }
     }
-    await Promise.all(Array.from({'length': JOBS}, async () => {
-        while (queue.length > 0) {
-            const {file, seed, prompt} = queue.shift();
-            writeFileSync(file, await write(prompt, seed));
-        }
-    }));
+    while (queue.length > 0) {
+        const batch = queue.splice(0, LOADED);
+        await Promise.all(Array.from({'length': JOBS}, async () => {
+            while (batch.length > 0) {
+                const {file, seed, prompt} = batch.shift();
+                writeFileSync(file, await write(prompt, seed));
+            }
+        }));
+        await ask({'messages': [], 'keep_alive': 0});
+    }
 
     // The sentences
     const letters = (line) => line.toLowerCase().replace(/[^a-z0-9]/g, '');

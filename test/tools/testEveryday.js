@@ -25,14 +25,16 @@ test('everyday', async (context) => {
         [TAGS]: [PINNED],
         [CHAT]: [
             answer('Can you email me the 2 photos?', '', '  Send it now.  ', 'Too short.'),
-            answer('send it now', `Too long${' again'.repeat(23)}.`, 'I left my charger at your place.', 'Where are you?')
+            answer('send it now', `Too long${' again'.repeat(23)}.`, 'I left my charger at your place.', 'Where are you?'),
+            '{}'
         ]
     });
     await main([`${dir}/out`], ['phones'], ['messages', 'questions']);
 
-    // Each topic's sentences of each kind are asked for, each with its own seed
-    assert.deepEqual(requests.map(([url]) => url), [TAGS, CHAT, CHAT]);
+    // Each topic's sentences of each kind are asked for, each with its own seed - and the model is unloaded
+    assert.deepEqual(requests.map(([url]) => url), [TAGS, CHAT, CHAT, CHAT]);
     const bodies = requests.slice(1).map(([, {body}]) => JSON.parse(body));
+    assert.deepEqual(bodies.pop(), {'model': 'qwen4:35b-a3b', 'stream': false, 'messages': [], 'keep_alive': 0});
     assert.deepEqual(bodies.map(({model, options: {seed}}) => [model, seed]), [['qwen4:35b-a3b', 0], ['qwen4:35b-a3b', 1]]);
     assert.match(bodies[1].messages[0].content, /in American English - questions\. The topic is phones\./);
 
@@ -48,7 +50,7 @@ test('everyday', async (context) => {
     // Made again, nothing is asked for
     output.length = 0;
     await main([`${dir}/out`], ['phones'], ['messages', 'questions']);
-    assert.equal(requests.length, 3);
+    assert.equal(requests.length, 4);
     assert.equal(output[0], '2 requests, 0 to make');
 });
 
