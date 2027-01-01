@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.0 (2026-12-31)
+
+- [be3d59f](https://github.com/craigahobbs/picohear/commit/be3d59f) - The network's small dense layers are plain loops - 3% faster on short commands, the same output
+
+- [e349d46](https://github.com/craigahobbs/picohear/commit/e349d46) - The README, the design, and the model card describe the new network - and the plan has its results as it ships
+
+- [794bd33](https://github.com/craigahobbs/picohear/commit/794bd33) - The package hears a moment of silence before every utterance, so speech that starts at the first sample keeps its first phone - 91.8% of commands-dev found without a lead-in \(70.7%\)
+
+- [4e179c1](https://github.com/craigahobbs/picohear/commit/4e179c1) - The network made again, with its new block - 4 bits, its decoder's weights chosen again \(language model 0.75, blank penalty 1.5\), and "hmm" in the word file as it's said
+
+- [d6b397a](https://github.com/craigahobbs/picohear/commit/d6b397a) - The corpus's pg1342 pinned again - Project Gutenberg revised it \(51,927 sentences in all, as before\)
+
+- [15a9e28](https://github.com/craigahobbs/picohear/commit/15a9e28) - The test set speaks its commands itself, as voice-commands' validator does - without the validator's cache, it had none of them
+
+- [7734367](https://github.com/craigahobbs/picohear/commit/7734367) - The training's runs are in runs/, which no make target removes - make superclean had removed them, and the plan's paused tunings with them
+
 ## 1.1.1 (2026-12-28)
 
 - [2c30bca](https://github.com/craigahobbs/picohear/commit/2c30bca) - make cover covers tools/, too, with tests of each tool - and a test set with few held-out sentences has each of them once for a voice
