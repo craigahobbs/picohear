@@ -1,6 +1,22 @@
 # Changelog
 
-## 1.2.0 (2026-12-31)
+## 1.2.0 (2027-01-01)
+
+- [9211a08](https://github.com/craigahobbs/picohear/commit/9211a08) - The documents: everyday speech - its text, its network, and its measures
+
+- [e3284b0](https://github.com/craigahobbs/picohear/commit/e3284b0) - Everyday speech: the words and language model with today's sentences, and the network tuned on everyday clips
+
+- [32e75e8](https://github.com/craigahobbs/picohear/commit/32e75e8) - The everyday text, all of it - in runs/, which no target removes; its share measured again
+
+- [99a553d](https://github.com/craigahobbs/picohear/commit/99a553d) - The everyday text: an answer the model stops in is asked for again
+
+- [9b0b9b3](https://github.com/craigahobbs/picohear/commit/9b0b9b3) - People's sentences join the everyday text \(Tatoeba's and Common Voice's, CC0\), test sets of sentences people wrote, and everyday clips in the training speech
+
+- [741e722](https://github.com/craigahobbs/picohear/commit/741e722) - The everyday text: answers are streamed \(a slow one timed out\), and every topic is asked about before any is again
+
+- [fb78837](https://github.com/craigahobbs/picohear/commit/fb78837) - The everyday text: the model has a small context and is unloaded every 200 requests \(its memory grew past 100 GB\), and the word mix is tested - a filler has its own phones whatever the text's are
+
+- [077ada0](https://github.com/craigahobbs/picohear/commit/077ada0) - Everyday speech is measured - two test sets of everyday sentences in natural voices - and the word file can mix in a local model's everyday sentences
 
 - [be3d59f](https://github.com/craigahobbs/picohear/commit/be3d59f) - The network's small dense layers are plain loops - 3% faster on short commands, the same output
 
