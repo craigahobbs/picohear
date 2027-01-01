@@ -871,11 +871,12 @@ By the rule (the books at most 13.0%) the share is 0.25, not 0.3 - on this netwo
 The word file's size is spent as well as it can be: at 30,000 words and 140,000 pairs the books are 13.6%, and at 50,000
 and 100,000 the file is 1.13 MB for the same errors. It stays 40,000 and 120,000.
 
-The hearing, by voice: on books and then on everyday sentences, am_michael's phone error is 3.4% and 5.3%, and Bryony's
-10.0% and 13.7% (both held out of the training) - so everyday wording is heard about one and a half times as badly, which
-everyday clips in the training speech might mend (make speech's --everyday: 14,600 clips, 16.0 hours; a fine-tuning from
-runs/run first, not a new run - runs/everyday, started 2027-01-01 08:58: 10 epochs at a rate of 0.002, its weights averaged). The Indian English voices are 15.5% and 21.0% - an accent the training lacks, which needs people's speech in more
-accents (another version's).
+The hearing, by voice: on books and then on everyday sentences, am_michael's phone error is 3.4% and 5.3%, and Bryony's 10.0%
+and 13.7% (both held out of the training) - so everyday wording is heard about one and a half times as badly, which everyday
+clips in the training speech might mend (make speech's --everyday: 14,600 clips, 16.0 hours; a fine-tuning from runs/run
+first, not a new run - runs/everyday, started 2027-01-01 08:58: 10 epochs at a rate of 0.002, its weights averaged). The
+Indian English voices are 15.5% and 21.0% - an accent the training lacks, which needs people's speech in more accents
+(another version's).
 
 The local model's memory grew past 100 GB (it keeps every request's state): its requests have a small context now, and it
 is unloaded every 200.
