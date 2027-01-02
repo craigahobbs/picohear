@@ -8,7 +8,65 @@ Keep it current - a result, a start or a stop, or a decision is written here whe
 
 Speech to text in pure JavaScript, about 2 MB in all (network, words, and language model), accurate enough that
 voice-commands' regular expressions on its text find a site's commands - against Moonshine streaming tiny's 49 MB
-(voice-commands' current model).
+(voice-commands' model before PicoHear).
+
+
+## Where It Stands
+
+2027-01-02 - nothing is being worked on. PicoHear 1.2.0 is published, and everything that uses it has it. Its model is 2.2 MB
+(the network 1.25, the words 0.99), and the test sets, heard once:
+
+| Test set | 1.2.0 |
+| --- | --- |
+| human (people reading books), word error | 13.4% |
+| contributed (sentences people wrote, synthetic voices), word error | 18.9% |
+| everyday (a language model's sentences, as much of the text is - it flatters), word error | 8.2% |
+| commands, with the lead-in - found (none acted) | 95.4% (2 of 512) |
+| commands, at the first sample | 94.8% (2) |
+
+Its users, by voice-commands' validator, with PicoHear 1.1.1 and then 1.2.0 on the same speech (the dev cases 8 voices, the
+held-out cases 28) - voice-commands 1.2.0 (published 2027-01-01, and its demo, the bank), adventure (deployed 2027-01-02),
+and ollama-chat 1.8.4 (published 2027-01-02, its voice files vendored):
+
+| Cases | Correct | None acted |
+| --- | --- | --- |
+| The bank's dev | 92.8% -> 95.3% | 3 -> 2 of 512 |
+| The bank's held-out | 64% -> 67% | 4 -> 8 of 1,120 |
+| adventure's dev | 85.7% -> 91.0% | 5 -> 5 of 656 |
+| adventure's held-out | 69.8% -> 78.1% | 37 -> 38 of 1,400 |
+| ollama-chat's dev | 91.4% -> 93.3% | 0 -> 2 of 784 |
+
+ollama-chat's held-out cases weren't measured with 1.2.0 (1.1: 76.7%, 7 of 1,428). Worse with 1.2.0: answers over the
+page's own loud speech, as it finishes (voice-commands' echo table: 93% -> 84% understood at -10 dB, 90% -> 83% with no echo
+cancellation), and two short words of its tests ("Mom" missed by 4 of 8 voices, 2 before; "hey" by 3, none before).
+
+
+## Next
+
+Ideas, none started - each the user's decision. For general speech, in the order proposed:
+
+1. Measure people speaking naturally, at their own microphones - nothing does today (test-human's people read books, and
+   the other sets' voices are synthetic). Common Voice's clips (CC0), by accent. Its sentences are in the word file's text,
+   so the chosen clips' are removed from it first (as tools/everyday.js removes the test sets'), and the word file made
+   again. And where the errors are now: with perfect phones everyday-dev was 10.6% of 26.2%, before the everyday text.
+2. People's speech in more accents, in the training: Indian English voices' phone error was 15.5% on books and 21.0% on
+   everyday sentences, where people-dev's is 7.7%. It widens the rule on training speech (people's is LibriSpeech's only).
+3. More of the noises people make ("uh huh", "wow", "oops", "ha ha ha") in the training speech - tools/fillers.js has few.
+   They are what the sites act on by mistake, and why the phrases' weight came down to 0.88. A blank that costs 1 is
+   better on every sentence, and only the false acts rule it out. With 2, in one training run.
+4. Speech under speech - the page's own, as an echo, which 1.2.0 is worse at (above). The training has some (augment.py: a
+   fifth of the clips have another talker's underneath, 10 to 30 dB down) - more of them, and louder.
+5. A larger teacher's outputs as the small network's targets, with train-clean-360 (CC BY 4.0, 23 GB). What it gains isn't
+   known; the recordings alone could close only 1.2 points of phone error (RW-q4's gap between its training's people and
+   new ones). The teacher's license has to let the model be MIT.
+6. More than 2.2 MB: 14 blocks (25% more weights, about 0.3 MB) were 0.8 points of phone error better after 6 epochs -
+   about a point of word error; a word file a megabyte larger was worth about 2 points, on books.
+
+For dictation, not accuracy: punctuation and capitals (the text is lowercase words), and a page's own names (contacts, say)
+heard in general speech without favoring its commands - today a word the phrases add is heard only with them.
+
+For voice-commands: ordinal numbers in the match model ("the first conversation" - a number slot's words are numbers),
+its compiler's and matcher's - 16 of ollama-chat's second batch of phrasings.
 
 
 ## The Scoreboard
@@ -222,7 +280,7 @@ stores them, their gradients straight through - its 4-bit export matches its flo
 above).
 
 
-## Now: Only MIT-Compatible Training Speech
+## Only MIT-Compatible Training Speech (Done)
 
 Run P (2026-12-20): every license in the project is MIT, so the model may train only on speech whose license allows
 that - LibriSpeech (CC BY 4.0), Phonon (Apache 2.0), and PicoVox (MIT). The kept network (RWD-q4) heard 19 macOS voices
@@ -504,14 +562,10 @@ Released in order - voice-commands' compiler imports phraseTriples: picohear 1.1
 picohear ~1.1 - its unpublished 1.0.1 folded in), both published; voice-commands' demo and adventure's site redeployed
 with both, and ollama-chat 1.8.3 published (its voice files vendored from them).
 
-Next - candidates, none decided (the network is being worked on - below):
-
-- A larger word file (more words and pairs) is the table above's trade: about 2 points for a megabyte.
-- Ordinal numbers in the match model ("the first conversation" - a number slot's words are numbers): voice-commands'
-  compiler and matcher - 16 of ollama-chat's second batch.
+What was left then - a larger word file, and ordinal numbers in the match model - is in Next, above.
 
 
-## Now: The Network Again
+## The Network Again (Done)
 
 2026-12-21, started - the network is 11 of the 15.9 points of word error left (the user's decision: improve it). It
 hears its own training speech almost as badly as new people's (11.7% and 12.9%, RW-q4), so it is short of weights, or of
@@ -778,8 +832,8 @@ The sites' dev cases (voice-commands' validator, its 8 quick voices, in scratch 
 | ollama-chat | 91.4%, 0 of 784 | 92.7%, 2 ("i need to go home", and "that model is huge" heard "model 2") |
 
 The validator can't start with an empty speech cache: its workers speak a phrase two cases share to one temporary file,
-and a say that hangs is never stopped (tools/testset.js's have a timeout) - mended in the scratch copies only;
-voice-commands' to mend.
+and a say that hangs is never stopped (tools/testset.js's have a timeout) - mended in the scratch copies, and
+since in voice-commands 1.2.0.
 
 Two seconds of speech take 68 ms (1.1.1 87 ms), and the model 69 MB of memory (64 MB). Its small dense layers as plain
 loops: 3% less for a short command. Tried, and not kept: the depthwise convolution three taps at a time (1.4% to 2.1%,
@@ -788,15 +842,13 @@ for a second path).
 So the rule is met (people-dev's word error under 15.9%, commands-dev at least 88.6% found, at most 3 none acted), and it
 is 1.2.0's network - network-block merged into main (2026-12-31), the release prepared; publishing it is the user's.
 PicoVox stays pinned at 2.0.13 (2.0.15 is out): the labels and the word file are its, and 2.0.15 would change 6 of the
-corpus's 51,927 sentences (kings' numerals) and no word's phones. Next, each the user's decision, after it is published:
-voice-commands' picohear at ~1.2, and the sites that vendor it.
+corpus's 51,927 sentences (kings' numerals) and no word's phones. voice-commands and the sites have moved to it since
+(Where It Stands, above).
 
-Not started, each the user's decision: a larger teacher's outputs as the small network's targets (with train-clean-360,
-CC BY 4.0, 23 GB - as the small network's own data it can close only the 1.2 points above); people at their own
-microphones (Common Voice, CC0 - nothing measures them today); and more than 2 MB.
+Not started: a larger teacher, people at their own microphones, and more than 2 MB - in Next, above.
 
 
-## Now: Everyday Speech (Done)
+## Everyday Speech (Done)
 
 2027-01-01, on the branch general-speech, merged into main the same day - part of 1.2.0 (the user's decision: 1.2.0, prepared
 on main and not published, waited for it; its changelog section was made again). 1.2.0 is published (2027-01-01), npm's files
@@ -853,7 +905,7 @@ sources: the local model's, Tatoeba's (train/data/tatoeba.txt - its export is re
 Common Voice's (downloaded at a commit). Common Voice's other files make two new sets, contributed-dev and contributed
 (train/data/contributed.json, 200 sentences each - a measure no language model wrote): 1.2.0 is 25.4% on contributed-dev,
 and this 20.8%. The local model's text is still helping at 482,000 words (a quarter, a half, and all of it: everyday-dev
-14.7%, 14.0%, 13.2%), so all of it is being written.
+14.7%, 14.0%, 13.2%), so all of it was written.
 
 All of it (1,752 requests in about seven hours; 2.25 million words with people's, 197,550 sentences, and none of the test
 sets') is in runs/everyday-text/ (EVERYDAY_DIR), not downloads/data/: make superclean would remove what can't be written the same
@@ -914,7 +966,7 @@ The test sets, heard once, after everything was chosen (1.2.0 before this, on th
 So general speech is better by a quarter on sentences people wrote, and by two thirds on everyday ones (a language model's,
 as much of the text is, so that flatters it); the books are the same (0.1 points worse). Not measured: people speaking
 naturally - these voices are synthetic, and test-clean's people read. Nor does the training have any, or the accents it hears
-worst (Indian English): the next version's.
+worst (Indian English) - in Next, above.
 
 The local model's memory grew past 100 GB (it keeps every request's state): its requests have a small context now, and it
 is unloaded every 200.
