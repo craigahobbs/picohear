@@ -43,23 +43,42 @@ cancellation), and two short words of its tests ("Mom" missed by 4 of 8 voices, 
 
 ## Next
 
-Ideas, none started - each the user's decision. For general speech, in the order proposed:
+Ideas, none started - each the user's decision. First, what keeps people from using it:
 
-1. Measure people speaking naturally, at their own microphones - nothing does today (test-human's people read books, and
+1. Background sounds (the user's report, 2027-01-02: voice-commands needs a quiet room - papers rustling, or something set
+   down, can be heard as a word - "a real barrier to usage"). Why, from the code and the data:
+   - voice-commands' detector (lib/audio.js) goes by loudness alone: any sound 12 dB over the room's for 80 ms starts an
+     utterance, and PicoHear hears it - with the site's phrases favored, so what it hears leans toward a command
+   - the training never has a sound that isn't speech: each of the data's 95,427 clips has words (none teaches "nothing was
+     said"), and the noise added to them is steady (white, pink, or brown - augment.py), not a rustle or a thud
+   - nothing measures it: every none case is a spoken remark (1.2.0 hears nothing in silence, steady noise, or a click)
+
+   In order, each measured before the next:
+   - Measure: recorded sounds of a room (papers, a cup set down, keys, a door, a chair, a cough, a TV), through the
+     detector as a page hears them - how often one starts an utterance, is heard as a word, and acts; and the commands
+     with those sounds under, before, and after them. Some sounds to choose by, and others to test by.
+   - Without retraining: transcribe returns only the text - with how sure the network was, a page could drop what isn't
+     speech; and a detector that tells a voice from a sound (voice-commands').
+   - In the training: sounds alone, with nothing to hear, and under and around the speech - their license has to let the
+     model be MIT. In the same training run as 3 and 4.
+
+Then, for general speech, in the order proposed:
+
+2. Measure people speaking naturally, at their own microphones - nothing does today (test-human's people read books, and
    the other sets' voices are synthetic). Common Voice's clips (CC0), by accent. Its sentences are in the word file's text,
    so the chosen clips' are removed from it first (as tools/everyday.js removes the test sets'), and the word file made
    again. And where the errors are now: with perfect phones everyday-dev was 10.6% of 26.2%, before the everyday text.
-2. People's speech in more accents, in the training: Indian English voices' phone error was 15.5% on books and 21.0% on
+3. People's speech in more accents, in the training: Indian English voices' phone error was 15.5% on books and 21.0% on
    everyday sentences, where people-dev's is 7.7%. It widens the rule on training speech (people's is LibriSpeech's only).
-3. More of the noises people make ("uh huh", "wow", "oops", "ha ha ha") in the training speech - tools/fillers.js has few.
+4. More of the noises people make ("uh huh", "wow", "oops", "ha ha ha") in the training speech - tools/fillers.js has few.
    They are what the sites act on by mistake, and why the phrases' weight came down to 0.88. A blank that costs 1 is
-   better on every sentence, and only the false acts rule it out. With 2, in one training run.
-4. Speech under speech - the page's own, as an echo, which 1.2.0 is worse at (above). The training has some (augment.py: a
+   better on every sentence, and only the false acts rule it out. With 3, in one training run.
+5. Speech under speech - the page's own, as an echo, which 1.2.0 is worse at (above). The training has some (augment.py: a
    fifth of the clips have another talker's underneath, 10 to 30 dB down) - more of them, and louder.
-5. A larger teacher's outputs as the small network's targets, with train-clean-360 (CC BY 4.0, 23 GB). What it gains isn't
+6. A larger teacher's outputs as the small network's targets, with train-clean-360 (CC BY 4.0, 23 GB). What it gains isn't
    known; the recordings alone could close only 1.2 points of phone error (RW-q4's gap between its training's people and
    new ones). The teacher's license has to let the model be MIT.
-6. More than 2.2 MB: 14 blocks (25% more weights, about 0.3 MB) were 0.8 points of phone error better after 6 epochs -
+7. More than 2.2 MB: 14 blocks (25% more weights, about 0.3 MB) were 0.8 points of phone error better after 6 epochs -
    about a point of word error; a word file a megabyte larger was worth about 2 points, on books.
 
 For dictation, not accuracy: punctuation and capitals (the text is lowercase words), and a page's own names (contacts, say)
