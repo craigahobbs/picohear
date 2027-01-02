@@ -43,30 +43,10 @@ cancellation), and two short words of its tests ("Mom" missed by 4 of 8 voices, 
 
 ## Next
 
-Ideas, none started - each the user's decision. General speech comes first (the user's priority, 2027-01-02), in the
-order proposed:
+Ideas, none started - each the user's decision. Background sounds come first, then general speech (the user's priority,
+2027-01-02), in the order proposed:
 
-1. Measure people speaking naturally, at their own microphones - nothing does today (test-human's people read books, and
-   the other sets' voices are synthetic). Common Voice's clips (CC0), by accent. Its sentences are in the word file's text,
-   so the chosen clips' are removed from it first (as tools/everyday.js removes the test sets'), and the word file made
-   again. And where the errors are now: with perfect phones everyday-dev was 10.6% of 26.2%, before the everyday text.
-2. People's speech in more accents, in the training: Indian English voices' phone error was 15.5% on books and 21.0% on
-   everyday sentences, where people-dev's is 7.7%. It widens the rule on training speech (people's is LibriSpeech's only).
-3. More of the noises people make ("uh huh", "wow", "oops", "ha ha ha") in the training speech - tools/fillers.js has few.
-   They are what the sites act on by mistake, and why the phrases' weight came down to 0.88. A blank that costs 1 is
-   better on every sentence, and only the false acts rule it out. With 2, in one training run.
-4. What dictation lacks besides accuracy: punctuation and capitals (the text is lowercase words), and a page's own names
-   (contacts, say) heard in general speech without favoring its commands - today a word the phrases add is heard only with
-   them, and a name that isn't in the 40,000 words is heard as words that are.
-5. A larger teacher's outputs as the small network's targets, with train-clean-360 (CC BY 4.0, 23 GB). What it gains isn't
-   known; the recordings alone could close only 1.2 points of phone error (RW-q4's gap between its training's people and
-   new ones). The teacher's license has to let the model be MIT.
-6. More than 2.2 MB: 14 blocks (25% more weights, about 0.3 MB) were 0.8 points of phone error better after 6 epochs -
-   about a point of word error; a word file a megabyte larger was worth about 2 points, on books.
-
-Then what a page hears that isn't its user:
-
-7. Background sounds (the user's report, 2027-01-02: voice-commands needs a quiet room - papers rustling, or something set
+1. Background sounds (the user's report, 2027-01-02: voice-commands needs a quiet room - papers rustling, or something set
    down, can be heard as a word - "a real barrier to usage"). It may cost general speech, too - not measured. Why, from the
    code and the data:
    - voice-commands' detector (lib/audio.js) goes by loudness alone: any sound 12 dB over the room's for 80 ms starts an
@@ -82,7 +62,24 @@ Then what a page hears that isn't its user:
    - Without retraining: transcribe returns only the text - with how sure the network was, a page could drop what isn't
      speech; and a detector that tells a voice from a sound (voice-commands').
    - In the training: sounds alone, with nothing to hear, and under and around the speech - their license has to let the
-     model be MIT. In the same training run as 2 and 3.
+     model be MIT. In the same training run as 3 and 4.
+2. Measure people speaking naturally, at their own microphones - nothing does today (test-human's people read books, and
+   the other sets' voices are synthetic). Common Voice's clips (CC0), by accent. Its sentences are in the word file's text,
+   so the chosen clips' are removed from it first (as tools/everyday.js removes the test sets'), and the word file made
+   again. And where the errors are now: with perfect phones everyday-dev was 10.6% of 26.2%, before the everyday text.
+3. People's speech in more accents, in the training: Indian English voices' phone error was 15.5% on books and 21.0% on
+   everyday sentences, where people-dev's is 7.7%. It widens the rule on training speech (people's is LibriSpeech's only).
+4. More of the noises people make ("uh huh", "wow", "oops", "ha ha ha") in the training speech - tools/fillers.js has few.
+   They are what the sites act on by mistake, and why the phrases' weight came down to 0.88. A blank that costs 1 is
+   better on every sentence, and only the false acts rule it out. With 3, in one training run.
+5. What dictation lacks besides accuracy: punctuation and capitals (the text is lowercase words), and a page's own names
+   (contacts, say) heard in general speech without favoring its commands - today a word the phrases add is heard only with
+   them, and a name that isn't in the 40,000 words is heard as words that are.
+6. A larger teacher's outputs as the small network's targets, with train-clean-360 (CC BY 4.0, 23 GB). What it gains isn't
+   known; the recordings alone could close only 1.2 points of phone error (RW-q4's gap between its training's people and
+   new ones). The teacher's license has to let the model be MIT.
+7. More than 2.2 MB: 14 blocks (25% more weights, about 0.3 MB) were 0.8 points of phone error better after 6 epochs -
+   about a point of word error; a word file a megabyte larger was worth about 2 points, on books.
 8. Speech under speech - the page's own, as an echo, which 1.2.0 is worse at (above). The training has some (augment.py: a
    fifth of the clips have another talker's underneath, 10 to 30 dB down) - more of them, and louder.
 
@@ -1069,8 +1066,7 @@ No - see runs A to M.
   26.4% -> 18.9% on sentences people wrote, test-human 13.3% -> 13.4%, test-commands 94.8% -> 95.4% found. The everyday
   sentences are in runs/everyday-text/ (EVERYDAY_DIR), which no make target removes - they can't be made the same again
 
-- 2027-01-02 - General speech comes first in what is next (the user's priority) - before background sounds, and before the
-  commands
+- 2027-01-02 - Background sounds come first in what is next, then general speech, before the commands (the user's priority)
 
 - 2026-12-21 - PicoVox is pinned exactly (2.0.13): its G2P makes the training's labels and the word file's phones, so
   another version of it is another model's data. The transcribe tests say "Go back to the start." - run K's network
